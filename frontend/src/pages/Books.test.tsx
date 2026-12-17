@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { ToastProvider } from '../components/Toast'
 import { Books } from './Books'
 
@@ -13,7 +14,7 @@ function fakeServer(books: unknown[]) {
   return fetch
 }
 
-const show = () => render(<ToastProvider><Books /></ToastProvider>)
+const show = () => render(<MemoryRouter><ToastProvider><Books /></ToastProvider></MemoryRouter>)
 
 // O jsdom não abre <dialog> sozinho.
 beforeAll(() => {

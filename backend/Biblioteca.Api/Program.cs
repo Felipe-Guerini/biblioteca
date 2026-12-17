@@ -4,6 +4,7 @@ using Biblioteca.Api.Features.Auth;
 using Biblioteca.Api.Features.Books;
 using Biblioteca.Api.Features.Loans;
 using Biblioteca.Api.Features.Readers;
+using Biblioteca.Api.Features.Summary;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -61,6 +62,7 @@ api.MapAuth();
 api.MapBooks();
 api.MapReaders();
 api.MapLoans();
+api.MapSummary();
 api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
 

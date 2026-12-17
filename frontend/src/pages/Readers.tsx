@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { api } from '../api/client'
-import type { Reader, ReaderType } from '../api/types'
+import type { Loan, Reader, ReaderType } from '../api/types'
+import { LoanRow } from '../components/LoanRow'
 import { useLoad } from '../api/useLoad'
 import { ArchiveButton } from '../components/ArchiveButton'
 import { Panel } from '../components/Panel'
@@ -12,6 +13,7 @@ import { readerDetail } from '../format'
 export function Readers() {
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState<Reader | 'new'>()
+  const [history, setHistory] = useState<Reader>()
   const { data: readers, error } = useLoad<Reader[]>(`/api/readers?${new URLSearchParams({ q })}`)
   const toast = useToast()
   const close = useCallback(() => setEditing(undefined), [])
@@ -35,7 +37,7 @@ export function Readers() {
       {readers?.length === 0 && <p className="empty">Nenhum leitor encontrado.</p>}
       {readers?.map(reader => (
         <div className="row" key={reader.id}>
-          <div><b>{reader.name}</b></div>
+          <div><button type="button" className="name" onClick={() => setHistory(reader)}>{reader.name}</button></div>
           <div>{readerDetail(reader)}</div>
           <button type="button" className="btn" aria-label={`Alterar ${reader.name}`} onClick={() => setEditing(reader)}>
             Alterar
@@ -46,6 +48,9 @@ export function Readers() {
 
     <Panel title={editing === 'new' ? 'Cadastrar leitor' : 'Alterar leitor'} open={!!editing} onClose={close}>
       {editing && <ReaderForm reader={editing === 'new' ? undefined : editing} onDone={done} />}
+    </Panel>
+    <Panel title={history?.name ?? 'Histórico'} open={!!history} onClose={() => setHistory(undefined)}>
+      {history && <History readerId={history.id} />}
     </Panel>
   </>
 }
@@ -89,4 +94,18 @@ function ReaderForm({ reader, onDone }: { reader?: Reader; onDone: (message: str
         onConfirm={() => send(() => api(`/api/readers/${reader.id}`, { method: 'DELETE' }), () => onDone('Leitor arquivado'))} />}
     </form>
   )
+}
+
+/** Tudo o que essa pessoa já pegou. */
+function History({ readerId }: { readerId: number }) {
+  const { data: loans, error } = useLoad<Loan[]>(`/api/loans?readerId=${readerId}`)
+
+  return <>
+    <h2>O que já pegou</h2>
+    {error && <p className="bad" role="alert">{error}</p>}
+    <div className="sheet stacked">
+      {loans?.length === 0 && <p className="empty">Nenhum livro ainda.</p>}
+      {loans?.map(loan => <LoanRow key={loan.id} loan={loan} />)}
+    </div>
+  </>
 }

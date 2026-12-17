@@ -23,3 +23,5 @@ export type Loan = {
   returnedOn: string | null
   daysLate: number
 }
+
+export type Summary = { titles: number; copies: number; available: number; loaned: number; late: Loan[] }

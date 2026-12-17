@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api/client'
 import type { Book } from '../api/types'
 import { useLoad } from '../api/useLoad'
+import { useSearchParams } from 'react-router-dom'
 import { ArchiveButton } from '../components/ArchiveButton'
 import { LendPanel } from '../components/LendPanel'
 import { ReturnPanel } from '../components/ReturnPanel'
@@ -17,7 +18,8 @@ const filters = [
 
 /** Acervo: procurar, cadastrar, alterar e arquivar livros. */
 export function Books() {
-  const [q, setQ] = useState('')
+  const [params] = useSearchParams()
+  const [q, setQ] = useState(params.get('q') ?? '')
   const [filter, setFilter] = useState('all')
   const [editing, setEditing] = useState<Book | 'new'>()
   const [lending, setLending] = useState<Book>()
@@ -37,7 +39,7 @@ export function Books() {
     <button type="button" className="btn solid" onClick={() => setEditing('new')}>Cadastrar livro</button>
 
     <label htmlFor="search">Procurar um livro</label>
-    <input id="search" type="search" placeholder="Título, autor ou gênero" value={q} onChange={e => setQ(e.target.value)} />
+    <input id="search" type="search" placeholder="Título, autor ou gênero" autoFocus={!!params.get('q')} value={q} onChange={e => setQ(e.target.value)} />
 
     <div className="filters">
       {filters.map(f => (

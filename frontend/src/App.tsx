@@ -4,6 +4,8 @@ import { api } from './api/client'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/Toast'
 import { Books } from './pages/Books'
+import { Home } from './pages/Home'
+import { Loans } from './pages/Loans'
 import { Login } from './pages/Login'
 import { Readers } from './pages/Readers'
 
@@ -59,9 +61,9 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<Layout />}>
-            <Route path="/" element={<Soon title="Início" />} />
+            <Route path="/" element={<Home />} />
             <Route path="/acervo" element={<Books />} />
-            <Route path="/emprestimos" element={<Soon title="Empréstimos" />} />
+            <Route path="/emprestimos" element={<Loans />} />
             <Route path="/leitores" element={<Readers />} />
             <Route path="/configuracoes" element={
               <>

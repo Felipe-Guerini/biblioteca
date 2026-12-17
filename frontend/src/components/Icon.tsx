@@ -5,6 +5,9 @@ const paths = {
   swap: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
   people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M19 15a7 7 0 0 1 3 6',
   gear: 'M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4',
+  out: 'M4 4h10v16H4zM11 12h10m-4-4 4 4-4 4',
+  back: 'M10 4h10v16H10zM13 12H3m4-4-4 4 4 4',
+  plus: 'M12 5v14M5 12h14',
 }
 
 export type IconName = keyof typeof paths

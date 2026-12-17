@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
@@ -32,8 +34,13 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         File.WriteAllText(Path.Combine(webRoot, "index.html"), "<!DOCTYPE html><title>tela</title>");
 
         builder.UseSetting("DataDir", DataDir);
-        builder.UseWebRoot(webRoot);
-        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Clock);
+            // UseWebRoot não vale aqui: troca direto de onde os arquivos das telas são lidos,
+            // para o teste não depender do React ter sido compilado.
+            services.Configure<StaticFileOptions>(o => o.FileProvider = new PhysicalFileProvider(webRoot));
+        });
     }
 
     protected override void Dispose(bool disposing)

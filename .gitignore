@@ -9,3 +9,6 @@ settings.json
 publish/
 installer/Output/
 .superpowers/
+
+# anotações internas
+docs/CONTINUAR.md

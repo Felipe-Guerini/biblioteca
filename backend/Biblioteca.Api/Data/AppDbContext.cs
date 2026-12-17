@@ -1,3 +1,4 @@
+using Biblioteca.Api.Features.Audit;
 using Biblioteca.Api.Features.Books;
 using Biblioteca.Api.Features.Loans;
 using Biblioteca.Api.Features.Readers;
@@ -13,4 +14,5 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Book> Books => Set<Book>();
     public DbSet<Reader> Readers => Set<Reader>();
     public DbSet<Loan> Loans => Set<Loan>();
+    public DbSet<AuditEntry> Audit => Set<AuditEntry>();
 }

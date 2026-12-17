@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Audit;
 using Microsoft.EntityFrameworkCore;
 
 namespace Biblioteca.Api.Features.Loans;
@@ -53,7 +54,7 @@ public static class LoanEndpoints
         return Results.Ok((await query.ToListAsync()).Select(l => ToDto(l, today)));
     }
 
-    private static Task<IResult> Lend(LoanInput body, AppDbContext db, LoanService service) => service.Locked(async () =>
+    private static Task<IResult> Lend(LoanInput body, AppDbContext db, LoanService service, IAuditService audit) => service.Locked(async () =>
     {
         var today = service.Today;
         if (body.DueOn is not { } due || due < today || due > today.AddYears(1))
@@ -68,10 +69,11 @@ public static class LoanEndpoints
         var loan = new Loan { Book = book, Reader = reader, LoanedOn = today, DueOn = due };
         db.Loans.Add(loan);
         await db.SaveChangesAsync();
+        await audit.Record("lend", $"{loan.Book.Title}, {loan.Reader.Name}");
         return Results.Ok(ToDto(loan, today));
     });
 
-    private static Task<IResult> Return(int id, AppDbContext db, LoanService service) => service.Locked(async () =>
+    private static Task<IResult> Return(int id, AppDbContext db, LoanService service, IAuditService audit) => service.Locked(async () =>
     {
         var loan = await WithNames(db).FirstOrDefaultAsync(l => l.Id == id);
         if (loan is null) return ApiError.NotFound(Missing);
@@ -79,10 +81,11 @@ public static class LoanEndpoints
 
         loan.ReturnedOn = service.Today;
         await db.SaveChangesAsync();
+        await audit.Record("return", $"{loan.Book.Title}, {loan.Reader.Name}");
         return Results.Ok(ToDto(loan, service.Today));
     });
 
-    private static Task<IResult> UndoReturn(int id, AppDbContext db, LoanService service) => service.Locked(async () =>
+    private static Task<IResult> UndoReturn(int id, AppDbContext db, LoanService service, IAuditService audit) => service.Locked(async () =>
     {
         var loan = await WithNames(db).FirstOrDefaultAsync(l => l.Id == id);
         if (loan is null) return ApiError.NotFound(Missing);
@@ -92,10 +95,11 @@ public static class LoanEndpoints
 
         loan.ReturnedOn = null;
         await db.SaveChangesAsync();
+        await audit.Record("undo-return", $"{loan.Book.Title}, {loan.Reader.Name}");
         return Results.Ok(ToDto(loan, service.Today));
     });
 
-    private static Task<IResult> UndoLend(int id, AppDbContext db, LoanService service) => service.Locked(async () =>
+    private static Task<IResult> UndoLend(int id, AppDbContext db, LoanService service, IAuditService audit) => service.Locked(async () =>
     {
         var loan = await WithNames(db).FirstOrDefaultAsync(l => l.Id == id);
         if (loan is null) return ApiError.NotFound(Missing);
@@ -104,6 +108,7 @@ public static class LoanEndpoints
 
         db.Loans.Remove(loan);
         await db.SaveChangesAsync();
+        await audit.Record("undo-lend", $"{loan.Book.Title}, {loan.Reader.Name}");
         return Results.Ok();
     });
 

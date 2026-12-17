@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Audit;
 using Biblioteca.Api.Features.Loans;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,7 +55,7 @@ public static class ReaderEndpoints
         return Results.Ok(ToDto(reader));
     }
 
-    private static Task<IResult> Archive(int id, AppDbContext db, LoanService loans) => loans.Locked(async () =>
+    private static Task<IResult> Archive(int id, AppDbContext db, LoanService loans, IAuditService audit) => loans.Locked(async () =>
     {
         var reader = await db.Readers.FirstOrDefaultAsync(r => r.Id == id && !r.Archived);
         if (reader is null) return ApiError.NotFound(Missing);
@@ -64,6 +65,7 @@ public static class ReaderEndpoints
 
         reader.Archived = true;
         await db.SaveChangesAsync();
+        await audit.Record("archive-reader", reader.Name);
         return Results.Ok();
     });
 

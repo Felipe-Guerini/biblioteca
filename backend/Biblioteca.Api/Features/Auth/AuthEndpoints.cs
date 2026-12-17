@@ -64,11 +64,17 @@ public static class AuthEndpoints
         }
     }
 
-    private static async Task<IResult> Login(Credentials body, SignInManager<IdentityUser> signIn)
+    private static async Task<IResult> Login(
+        Credentials body, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn)
     {
-        var ok = !string.IsNullOrWhiteSpace(body.UserName) && !string.IsNullOrEmpty(body.Password) &&
-                 (await signIn.PasswordSignInAsync(body.UserName.Trim(), body.Password,
-                     isPersistent: false, lockoutOnFailure: false)).Succeeded;
+        var user = string.IsNullOrWhiteSpace(body.UserName) ? null : await users.FindByNameAsync(body.UserName.Trim());
+        if (user is not null && await users.IsLockedOutAsync(user))
+            return Results.Json(new { error = "Muitas tentativas. Espere 5 minutos e tente de novo." },
+                statusCode: StatusCodes.Status429TooManyRequests);
+
+        var ok = user is not null && body.Password is { Length: > 0 and <= MaxLength } &&
+                 (await signIn.PasswordSignInAsync(user, body.Password,
+                     isPersistent: false, lockoutOnFailure: true)).Succeeded;
 
         return ok
             ? Results.Ok()

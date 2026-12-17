@@ -74,3 +74,10 @@ it('só arquiva depois de confirmar, citando o título', async () => {
   expect(await screen.findByText('Livro arquivado')).toBeTruthy()
   expect(fetch.mock.calls.some(([p, i]) => p === '/api/books/1' && i.method === 'DELETE')).toBe(true)
 })
+
+it('mostra o título com <script> como texto, sem executar', async () => {
+  fakeServer([{ ...casmurro, title: '<script>alert(1)</script>' }])
+  const { container } = show()
+  expect(await screen.findByText('<script>alert(1)</script>')).toBeTruthy()
+  expect(container.querySelector('script')).toBeNull()
+})

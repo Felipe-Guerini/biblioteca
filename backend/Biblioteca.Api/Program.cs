@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Audit;
 using Biblioteca.Api.Features.Auth;
 using Biblioteca.Api.Features.Books;
 using Biblioteca.Api.Features.Loans;
@@ -28,11 +29,16 @@ builder.Services
         options.Password.RequireUppercase = false;
         options.Password.RequireNonAlphanumeric = false;
         options.User.AllowedUserNameCharacters = ""; // aceita acentos e espaços
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
     .AddEntityFrameworkStores<AppDbContext>()
+    .AddUserManager<ClockedUserManager>()
     .AddSignInManager();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.AddAuthorization();
+// Confere a sessão a cada pedido: trocar a senha derruba as outras sessões na hora.
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
@@ -40,6 +46,17 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.ExpireTimeSpan = TimeSpan.FromHours(12);
     options.SlidingExpiration = true;
 });
+
+// Limites: o sistema é de um PC só, então pedidos grandes ou conexões demais são sinal de problema.
+builder.WebHost.ConfigureKestrel(o =>
+{
+    o.Limits.MaxRequestBodySize = 100 * 1024;
+    o.Limits.MaxConcurrentConnections = 100;
+    o.AddServerHeader = false;
+});
+builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IAuditService, AuditService>();
 
 var app = builder.Build();
 
@@ -49,6 +66,14 @@ using (var scope = app.Services.CreateScope())
     Directory.CreateDirectory(scope.ServiceProvider.GetRequiredService<AppPaths>().DataDir);
     scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
+
+// Proteções, valendo para tudo que vem depois.
+app.UseSecurityHeaders();
+app.UseFriendlyErrors();
+app.UseOriginCheck();
+// O login vem depois, para as respostas 401 também saírem com as proteções.
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Telas (React já compilado) e rotas da API.
 app.UseDefaultFiles();
@@ -63,6 +88,7 @@ api.MapBooks();
 api.MapReaders();
 api.MapLoans();
 api.MapSummary();
+api.MapAudit();
 api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
 

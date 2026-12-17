@@ -18,14 +18,31 @@ public static class AuthEndpoints
     // Impede que dois pedidos ao mesmo tempo criem dois administradores.
     private static readonly SemaphoreSlim SetupLock = new(1, 1);
 
+    // Uma senha por vez: sem isso, muitas tentativas juntas passariam antes de o bloqueio contar.
+    private static readonly SemaphoreSlim PasswordLock = new(1, 1);
+    private const string TooMany = "Muitas tentativas. Espere 5 minutos e tente de novo.";
+
+    private static async Task<IResult> OneAtATime(Func<Task<IResult>> check)
+    {
+        await PasswordLock.WaitAsync();
+        try { return await check(); }
+        finally { PasswordLock.Release(); }
+    }
+
+    private static IResult Locked() =>
+        Results.Json(new { error = TooMany }, statusCode: StatusCodes.Status429TooManyRequests);
+
     public static void MapAuth(this RouteGroupBuilder api)
     {
         var auth = api.MapGroup("/auth");
         auth.MapGet("/status", Status).AllowAnonymous();
         auth.MapPost("/setup", Setup).AllowAnonymous();
-        auth.MapPost("/login", Login).AllowAnonymous();
+        auth.MapPost("/login", (Credentials body, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
+            OneAtATime(() => Login(body, users, signIn))).AllowAnonymous();
         auth.MapPost("/logout", Logout);
-        auth.MapPost("/password", ChangePassword);
+        auth.MapPost("/password", (PasswordChange body, ClaimsPrincipal principal,
+            UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
+            OneAtATime(() => ChangePassword(body, principal, users, signIn)));
     }
 
     private static async Task<IResult> Status(ClaimsPrincipal user, UserManager<IdentityUser> users) =>
@@ -68,9 +85,7 @@ public static class AuthEndpoints
         Credentials body, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn)
     {
         var user = string.IsNullOrWhiteSpace(body.UserName) ? null : await users.FindByNameAsync(body.UserName.Trim());
-        if (user is not null && await users.IsLockedOutAsync(user))
-            return Results.Json(new { error = "Muitas tentativas. Espere 5 minutos e tente de novo." },
-                statusCode: StatusCodes.Status429TooManyRequests);
+        if (user is not null && await users.IsLockedOutAsync(user)) return Locked();
 
         var ok = user is not null && body.Password is { Length: > 0 and <= MaxLength } &&
                  (await signIn.PasswordSignInAsync(user, body.Password,
@@ -97,9 +112,14 @@ public static class AuthEndpoints
 
         var user = await users.GetUserAsync(principal);
         if (user is null) return Results.Unauthorized();
+        if (await users.IsLockedOutAsync(user)) return Locked();
 
         var result = await users.ChangePasswordAsync(user, body.Current ?? "", body.Next);
-        if (!result.Succeeded) return ApiError.BadRequest("A senha atual está errada.");
+        if (!result.Succeeded)
+        {
+            await users.AccessFailedAsync(user);
+            return ApiError.BadRequest("A senha atual está errada.");
+        }
 
         await signIn.RefreshSignInAsync(user);
         return Results.Ok();

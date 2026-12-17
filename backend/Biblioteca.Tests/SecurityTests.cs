@@ -173,5 +173,28 @@ public sealed class SecurityTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await first.GetAsync("/api/books")).StatusCode);
     }
 
+    [Fact]
+    public async Task Simultaneous_guesses_cannot_get_past_the_lock()
+    {
+        await factory.CreateLoggedClientAsync();
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Login(factory.CreateClient(), "errada1")));
+
+        Assert.Equal(5, results.Count(r => r.StatusCode == HttpStatusCode.Unauthorized));
+        Assert.Equal(25, results.Count(r => r.StatusCode == (HttpStatusCode)429));
+    }
+
+    [Fact]
+    public async Task Wrong_current_password_also_counts_toward_the_lock()
+    {
+        var c = await factory.CreateLoggedClientAsync();
+        Task<HttpResponseMessage> Change(string current) =>
+            c.PostAsJsonAsync("/api/auth/password", new { current, next = "outrasenha" });
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.BadRequest, (await Change("errada1")).StatusCode);
+
+        Assert.Equal((HttpStatusCode)429, (await Change("segredo1")).StatusCode);
+    }
+
     public void Dispose() => factory.Dispose();
 }

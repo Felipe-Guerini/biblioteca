@@ -2,6 +2,7 @@ using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
 using Biblioteca.Api.Features.Auth;
 using Biblioteca.Api.Features.Books;
+using Biblioteca.Api.Features.Loans;
 using Biblioteca.Api.Features.Readers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -12,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton(sp =>
     new AppPaths(sp.GetRequiredService<IConfiguration>()["DataDir"] ?? AppPaths.DefaultDataDir));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LoanService>();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseSqlite($"Data Source={sp.GetRequiredService<AppPaths>().DatabaseFile}"));
 
@@ -58,6 +60,7 @@ api.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 api.MapAuth();
 api.MapBooks();
 api.MapReaders();
+api.MapLoans();
 api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
 

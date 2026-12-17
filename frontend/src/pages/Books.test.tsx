@@ -64,7 +64,7 @@ it('só arquiva depois de confirmar, citando o título', async () => {
   const fetch = fakeServer([casmurro])
   show()
   await userEvent.click(await screen.findByRole('button', { name: 'Alterar Dom Casmurro' }))
-  const panel = within(screen.getByRole('dialog'))
+  const panel = within(screen.getByRole('dialog', { name: 'Alterar livro' }))
   await userEvent.click(panel.getByRole('button', { name: 'Arquivar livro' }))
   expect(panel.getByText('Arquivar “Dom Casmurro”? Ele sai da lista.')).toBeTruthy()
   expect(fetch.mock.calls.every(([, i]) => i.method === 'GET')).toBe(true)

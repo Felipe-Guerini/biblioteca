@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Loans;
 using Microsoft.EntityFrameworkCore;
 
 namespace Biblioteca.Api.Features.Books;
@@ -22,8 +23,10 @@ public static class BookEndpoints
         books.MapDelete("/{id:int}", Archive);
     }
 
-    // Até existirem os empréstimos, todos os exemplares estão na estante.
-    private static BookDto ToDto(Book b) => new(b.Id, b.Title, b.Author, b.Genre, b.Copies, b.Copies);
+    private static BookDto ToDto(Book b, int lent) => new(b.Id, b.Title, b.Author, b.Genre, b.Copies, b.Copies - lent);
+
+    private static Task<int> Lent(AppDbContext db, int bookId) =>
+        db.Loans.CountAsync(l => l.BookId == bookId && l.ReturnedOn == null);
 
     private static async Task<IResult> List(AppDbContext db, string? q, string? filter)
     {
@@ -33,7 +36,9 @@ public static class BookEndpoints
             .OrderBy(b => b.SearchText)
             .ToListAsync();
 
-        var dtos = found.Select(ToDto);
+        var lent = await db.Loans.Where(l => l.ReturnedOn == null)
+            .GroupBy(l => l.BookId).ToDictionaryAsync(g => g.Key, g => g.Count());
+        var dtos = found.Select(b => ToDto(b, lent.GetValueOrDefault(b.Id)));
         dtos = filter switch
         {
             "available" => dtos.Where(b => b.Available > 0),
@@ -51,29 +56,33 @@ public static class BookEndpoints
 
         db.Books.Add(book);
         await db.SaveChangesAsync();
-        return Results.Ok(ToDto(book));
+        return Results.Ok(ToDto(book, await Lent(db, book.Id)));
     }
 
-    private static async Task<IResult> Update(int id, BookInput body, AppDbContext db)
+    private static Task<IResult> Update(int id, BookInput body, AppDbContext db, LoanService loans) => loans.Locked(async () =>
     {
         var book = await db.Books.FirstOrDefaultAsync(b => b.Id == id && !b.Archived);
         if (book is null) return ApiError.NotFound(Missing);
         if (Fill(book, body) is { } problem) return ApiError.BadRequest(problem);
         if (await Exists(db, book)) return ApiError.Conflict(Duplicate);
+        if (await Lent(db, id) > book.Copies)
+            return ApiError.Conflict("Há mais exemplares emprestados do que essa quantidade. Receba as devoluções primeiro.");
 
         await db.SaveChangesAsync();
-        return Results.Ok(ToDto(book));
-    }
+        return Results.Ok(ToDto(book, await Lent(db, book.Id)));
+    });
 
-    private static async Task<IResult> Archive(int id, AppDbContext db)
+    private static Task<IResult> Archive(int id, AppDbContext db, LoanService loans) => loans.Locked(async () =>
     {
         var book = await db.Books.FirstOrDefaultAsync(b => b.Id == id && !b.Archived);
         if (book is null) return ApiError.NotFound(Missing);
 
+        if (await Lent(db, id) > 0) return ApiError.Conflict("Esse livro está emprestado. Receba a devolução antes de arquivar.");
+
         book.Archived = true;
         await db.SaveChangesAsync();
         return Results.Ok();
-    }
+    });
 
     /// <summary>Copia os dados para o livro. Devolve a frase do problema, ou null se estiver tudo certo.</summary>
     private static string? Fill(Book book, BookInput input)

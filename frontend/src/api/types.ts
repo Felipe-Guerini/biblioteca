@@ -10,3 +10,16 @@ export type Book = {
 
 export type ReaderType = 'student' | 'teacher' | 'staff'
 export type Reader = { id: number; name: string; type: ReaderType; className: string | null }
+
+export type Loan = {
+  id: number
+  bookId: number
+  bookTitle: string
+  bookAuthor: string
+  readerId: number
+  readerName: string
+  loanedOn: string
+  dueOn: string
+  returnedOn: string | null
+  daysLate: number
+}

@@ -70,3 +70,14 @@ dialog .confirm{width:100%;margin-top:24px;padding:16px}
 }
 
 .spaced{margin-top:16px}
+
+.label{font-weight:700;margin:18px 0 6px}
+.picks{margin-top:8px;max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.picks button{display:block;width:100%;text-align:left;padding:12px 16px;border:0;border-top:1px solid var(--line);background:#fff}
+.picks button:first-child{border-top:0}
+.picks button:hover{background:var(--paper)}
+.picks small{display:block;font-size:16px;color:var(--soft)}
+.chosen{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.chosen .btn{margin-top:0;min-width:0}
+.buttons{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){.buttons .btn{flex:1;min-width:0}}

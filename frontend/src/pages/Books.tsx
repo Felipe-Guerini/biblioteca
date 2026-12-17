@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api } from '../api/client'
 import type { Book } from '../api/types'
+import { useLoad } from '../api/useLoad'
+import { ArchiveButton } from '../components/ArchiveButton'
+import { LendPanel } from '../components/LendPanel'
+import { ReturnPanel } from '../components/ReturnPanel'
+import { useSend } from '../components/useSend'
 import { Panel } from '../components/Panel'
 import { useToast } from '../components/Toast'
 
@@ -14,26 +19,16 @@ const filters = [
 export function Books() {
   const [q, setQ] = useState('')
   const [filter, setFilter] = useState('all')
-  const [books, setBooks] = useState<Book[]>()
-  const [error, setError] = useState('')
   const [editing, setEditing] = useState<Book | 'new'>()
-  const [version, setVersion] = useState(0)
+  const [lending, setLending] = useState<Book>()
+  const [returning, setReturning] = useState<Book>()
+  const { data: books, error } = useLoad<Book[]>(`/api/books?${new URLSearchParams({ q, filter })}`)
   const toast = useToast()
-
-  useEffect(() => {
-    // Se a pessoa continuar digitando, a resposta antiga é ignorada.
-    let old = false
-    api<Book[]>(`/api/books?${new URLSearchParams({ q, filter })}`)
-      .then(found => { if (!old) { setBooks(found); setError('') } })
-      .catch((failure: Error) => { if (!old) setError(failure.message) })
-    return () => { old = true }
-  }, [q, filter, version])
 
   const close = useCallback(() => setEditing(undefined), [])
 
   function done(message: string) {
     close()
-    setVersion(v => v + 1)
     toast(message)
   }
 
@@ -64,9 +59,12 @@ export function Books() {
             <small>{book.author}, {book.genre}</small>
           </div>
           <Shelf book={book} />
-          <button type="button" className="btn" aria-label={`Alterar ${book.title}`} onClick={() => setEditing(book)}>
-            Alterar
-          </button>
+          <div className="buttons">
+            {book.available > 0
+              ? <button type="button" className="btn solid" aria-label={`Emprestar ${book.title}`} onClick={() => setLending(book)}>Emprestar</button>
+              : <button type="button" className="btn" aria-label={`Devolver ${book.title}`} onClick={() => setReturning(book)}>Devolver</button>}
+            <button type="button" className="btn" aria-label={`Alterar ${book.title}`} onClick={() => setEditing(book)}>Alterar</button>
+          </div>
         </div>
       ))}
     </div>
@@ -74,6 +72,8 @@ export function Books() {
     <Panel title={editing === 'new' ? 'Cadastrar livro' : 'Alterar livro'} open={!!editing} onClose={close}>
       {editing && <BookForm book={editing === 'new' ? undefined : editing} onDone={done} />}
     </Panel>
+    <LendPanel open={!!lending} bookId={lending?.id} onClose={() => setLending(undefined)} />
+    <ReturnPanel open={!!returning} bookId={returning?.id} onClose={() => setReturning(undefined)} />
   </>
 }
 
@@ -91,15 +91,13 @@ function Shelf({ book }: { book: Book }) {
   )
 }
 
-function BookForm({ book, onDone }: { book?: Book; onDone: (message: string) => void }) {
+export function BookForm({ book, onDone }: { book?: Book; onDone: (message: string) => void }) {
   const [title, setTitle] = useState(book?.title ?? '')
   const [author, setAuthor] = useState(book?.author ?? '')
   const [genre, setGenre] = useState(book?.genre ?? '')
   const [copies, setCopies] = useState(String(book?.copies ?? 1))
   const [genres, setGenres] = useState<string[]>([])
-  const [confirming, setConfirming] = useState(false)
-  const [error, setError] = useState('')
-  const [sending, setSending] = useState(false)
+  const { sending, error, send } = useSend()
 
   // Sugere os gêneros já usados, para não escrever o mesmo de dois jeitos.
   useEffect(() => {
@@ -108,23 +106,14 @@ function BookForm({ book, onDone }: { book?: Book; onDone: (message: string) => 
       .catch(() => {})
   }, [])
 
-  async function send(path: string, method: string, message: string, body?: unknown) {
-    setSending(true)
-    setError('')
-    try {
-      await api(path, { method, body })
-      onDone(message)
-    } catch (failure) {
-      setError((failure as Error).message)
-      setSending(false)
-    }
-  }
+  const call = (path: string, method: string, message: string, body?: unknown) =>
+    send(() => api(path, { method, body }), () => onDone(message))
 
   function save(event: FormEvent) {
     event.preventDefault()
     const body = { title, author, genre, copies: Number(copies) }
-    if (book) send(`/api/books/${book.id}`, 'PUT', 'Livro alterado', body)
-    else send('/api/books', 'POST', 'Livro cadastrado', body)
+    if (book) call(`/api/books/${book.id}`, 'PUT', 'Livro alterado', body)
+    else call('/api/books', 'POST', 'Livro cadastrado', body)
   }
 
   return (
@@ -148,19 +137,8 @@ function BookForm({ book, onDone }: { book?: Book; onDone: (message: string) => 
 
       <button className="btn solid confirm" disabled={sending}>{book ? 'Salvar' : 'Cadastrar'}</button>
 
-      {book && !confirming && (
-        <button type="button" className="btn confirm" onClick={() => setConfirming(true)}>Arquivar livro</button>
-      )}
-      {book && confirming && (
-        <div className="found">
-          <p>Arquivar “{book.title}”? Ele sai da lista.</p>
-          <button type="button" className="btn solid" disabled={sending}
-            onClick={() => send(`/api/books/${book.id}`, 'DELETE', 'Livro arquivado')}>
-            Sim, arquivar
-          </button>{' '}
-          <button type="button" className="btn" onClick={() => setConfirming(false)}>Não, voltar</button>
-        </div>
-      )}
+      {book && <ArchiveButton label="Arquivar livro" name={book.title} disabled={sending}
+        onConfirm={() => call(`/api/books/${book.id}`, 'DELETE', 'Livro arquivado')} />}
     </form>
   )
 }

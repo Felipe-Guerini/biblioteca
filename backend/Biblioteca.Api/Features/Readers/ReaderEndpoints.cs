@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Loans;
 using Microsoft.EntityFrameworkCore;
 
 namespace Biblioteca.Api.Features.Readers;
@@ -53,15 +54,18 @@ public static class ReaderEndpoints
         return Results.Ok(ToDto(reader));
     }
 
-    private static async Task<IResult> Archive(int id, AppDbContext db)
+    private static Task<IResult> Archive(int id, AppDbContext db, LoanService loans) => loans.Locked(async () =>
     {
         var reader = await db.Readers.FirstOrDefaultAsync(r => r.Id == id && !r.Archived);
         if (reader is null) return ApiError.NotFound(Missing);
 
+        if (await db.Loans.AnyAsync(l => l.ReaderId == id && l.ReturnedOn == null))
+            return ApiError.Conflict("Essa pessoa está com livro. Receba a devolução antes de arquivar.");
+
         reader.Archived = true;
         await db.SaveChangesAsync();
         return Results.Ok();
-    }
+    });
 
     private static string? Fill(Reader reader, ReaderInput input)
     {

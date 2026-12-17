@@ -28,6 +28,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>Entra de novo: depois de adiantar o relógio, a sessão anterior venceu.</summary>
+    public async Task<HttpClient> LoginAsync()
+    {
+        var client = CreateClient();
+        var res = await client.PostAsJsonAsync("/api/auth/login", new { userName = "maria", password = "segredo1" });
+        res.EnsureSuccessStatusCode();
+        return client;
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         var webRoot = Directory.CreateDirectory(Path.Combine(_root, "wwwroot")).FullName;

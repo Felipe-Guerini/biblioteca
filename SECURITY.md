@@ -18,6 +18,9 @@ O sistema roda num único computador e só atende `localhost`. Nenhum sistema é
 | Pedidos enormes ou em excesso | Corpo até 100 KB, até 100 conexões, limites de tamanho nos campos | `SecurityTests` |
 | Detalhes técnicos vazando | Erros viram frase simples; o detalhe vai para `erros.log` | `SecurityTests` |
 | Cópia de segurança adulterada | Restaurar só aceita cópia íntegra deste sistema, sem comandos escondidos no banco, e só da pasta escolhida | `BackupTests` |
+| Restaurar e perder contas | A restauração troca só os dados da biblioteca; contas e senhas continuam as de hoje | `HardeningTests` |
+| Computador deixado aberto | A sessão vence em 1 hora sem uso, e "Sair" invalida o acesso | `HardeningTests` |
+| Nome que se passa por outro | No cadastro, só letras, números, espaço, ponto e hífen | `HardeningTests` |
 | Programa trocado por um falso | Instalado em `Arquivos de Programas`, onde só o administrador do Windows grava | |
 | Bibliotecas com falha conhecida | `scripts/check-deps.ps1` antes de cada versão | |
 

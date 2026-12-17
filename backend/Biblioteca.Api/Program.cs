@@ -10,7 +10,15 @@ using Biblioteca.Api.Features.Summary;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var mode = Launcher.Parse(args);
+// Instalado na escola, as telas prontas ficam ao lado do programa. Rodando pelo código, não.
+var installed = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot"));
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args.Except(Launcher.Flags).ToArray(),
+    ContentRootPath = installed ? AppContext.BaseDirectory : null
+});
 
 // Serviços: o que o sistema precisa para funcionar.
 builder.Services.AddSingleton(sp =>
@@ -63,6 +71,31 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 
 var app = builder.Build();
 
+var paths = app.Services.GetRequiredService<AppPaths>();
+var address = app.Configuration["Urls"]?.Split(';')[0] ?? "http://localhost:5280";
+// "OpenBrowser=false" serve para testar o programa publicado sem abrir janelas.
+void OpenBrowser()
+{
+    if (app.Configuration["OpenBrowser"] != "false") Launcher.OpenBrowser(address);
+}
+// Sem janela na escola: o que der errado fica anotado.
+AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(paths, (Exception)e.ExceptionObject);
+
+// Vem antes de conferir se já está aberto: assim o atalho funciona com o sistema rodando.
+if (mode == LaunchMode.ResetPassword && File.Exists(paths.DatabaseFile))
+{
+    using var scope = app.Services.CreateScope();
+    await Launcher.ResetPassword(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
+
+// Segundo clique no atalho: só abre o navegador.
+using var onlyInstance = installed ? Launcher.TryBecomeOnlyInstance(paths.DataDir) : null;
+if (installed && onlyInstance is null)
+{
+    OpenBrowser();
+    return;
+}
+
 // Ao iniciar: cria a pasta e o banco, ou atualiza a estrutura dele.
 using (var scope = app.Services.CreateScope())
 {
@@ -77,6 +110,10 @@ using (var scope = app.Services.CreateScope())
     database.Migrate();
     // Cópia do dia. Se falhar, vira aviso na tela; o sistema abre do mesmo jeito.
     backup.Copy(overwrite: false);
+
+    if (mode == LaunchMode.Demo)
+        await DemoSeed.Run(scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+            scope.ServiceProvider.GetRequiredService<LoanService>().Today);
 }
 
 // Proteções, valendo para tudo que vem depois.
@@ -104,5 +141,7 @@ api.MapAudit();
 api.MapBackup();
 api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
+
+if (installed) app.Lifetime.ApplicationStarted.Register(OpenBrowser);
 
 app.Run();

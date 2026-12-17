@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biblioteca: versão 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bitter:wght@600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#1d2b53;--stamp:#a61e35;--paper:#eef4f3;--line:#c5d8d5;--green:#14604f;--soft:#4b567a}
+body{font-family:'Atkinson Hyperlegible',Segoe UI,sans-serif;font-size:18px;line-height:1.45;background:var(--paper);color:var(--navy);display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+h1,h2,h3{font-family:'Bitter',serif;line-height:1.2}
+h1{font-size:32px}h2{font-size:22px;margin:32px 0 12px}h3{font-size:19px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:4px solid #f2b705;outline-offset:2px}
+svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav{background:var(--navy);color:#fff;padding:24px 12px;position:sticky;top:0;height:100vh}
+nav strong{display:block;font-family:'Bitter',serif;font-size:24px;margin:0 12px 22px}
+nav button{display:flex;gap:12px;align-items:center;width:100%;padding:14px 12px;border:0;border-radius:10px;background:none;color:#fff;text-align:left}
+nav button[aria-current=page]{background:#fff;color:var(--navy);font-weight:700}
+main{padding:32px;max-width:1080px;width:100%;min-width:0}
+label{display:block;font-weight:700;margin:18px 0 6px}
+input,select{width:100%;padding:14px 16px;border:2px solid var(--navy);border-radius:10px;background:#fff}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+.act{display:flex;gap:14px;align-items:center;padding:22px;border:2px solid var(--navy);border-radius:14px;background:#fff;text-align:left;font-family:'Bitter',serif;font-size:21px;font-weight:700}
+.act svg{width:34px;height:34px}
+.act.main{background:var(--navy);color:#fff}
+.totals{margin-top:18px;color:var(--soft)}
+.totals b{color:var(--navy)}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:16px;align-items:center;padding:16px 20px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{display:block;font-size:16px;color:var(--soft)}
+.row.late{border-left:8px solid var(--stamp)}
+.btn{padding:11px 20px;border:2px solid var(--navy);border-radius:10px;background:#fff;font-weight:700;min-width:150px}
+.btn.solid{background:var(--navy);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+/* etiqueta de lombada: um por exemplar */
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:16px;font-weight:700;padding:4px 10px;border:2px solid var(--green);border-top-width:7px;border-radius:4px;color:var(--green);background:#fff}
+.tag.out{border-color:var(--stamp);color:var(--stamp);background:#fbe9ec}
+.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:14px 0;font-size:16px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 0}
+.filters button{padding:9px 18px;border:2px solid var(--navy);border-radius:30px;background:#fff}
+.filters button[aria-pressed=true]{background:var(--navy);color:#fff}
+.empty{padding:24px}
+.bad{color:var(--stamp);font-weight:700}
+dialog{margin:0 0 0 auto;height:100%;max-height:100%;width:min(460px,100%);border:0;padding:28px;color:var(--navy);box-shadow:-8px 0 30px #1d2b5340}
+dialog[open]{animation:in .2s ease-out}
+dialog::backdrop{background:#1d2b5366}
+@keyframes in{from{transform:translateX(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}}
+dialog header{display:flex;justify-content:space-between;gap:12px;align-items:center}
+dialog .confirm{width:100%;margin-top:24px;padding:16px}
+.found{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--green);color:#fff;padding:14px 24px;border-radius:10px;font-weight:700;max-width:90vw}
+#toast:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:760px){
+ body{display:block;padding-bottom:78px}
+ nav{position:fixed;inset:auto 0 0 0;height:auto;display:grid;grid-template-columns:repeat(4,1fr);padding:6px;z-index:5}
+ nav strong{display:none}
+ nav button{flex-direction:column;gap:2px;font-size:13px;padding:8px 0;justify-content:center}
+ main{padding:20px 16px}
+ .actions{grid-template-columns:1fr}
+ .row{grid-template-columns:1fr}
+ .btn{width:100%}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+ <symbol id="home" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></symbol>
+ <symbol id="book" viewBox="0 0 24 24"><path d="M5 4h14v16H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12"/></symbol>
+ <symbol id="swap" viewBox="0 0 24 24"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></symbol>
+ <symbol id="people" viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M19 15a7 7 0 0 1 3 6"/></symbol>
+ <symbol id="out" viewBox="0 0 24 24"><path d="M4 4h10v16H4zM11 12h10m-4-4 4 4-4 4"/></symbol>
+ <symbol id="back" viewBox="0 0 24 24"><path d="M10 4h10v16H10zM13 12H3m4-4-4 4 4 4"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
+<nav>
+ <strong>Biblioteca</strong>
+ <button data-page="home" aria-current="page"><svg><use href="#home"/></svg>Início</button>
+ <button data-page="books"><svg><use href="#book"/></svg>Acervo</button>
+ <button data-page="loans"><svg><use href="#swap"/></svg>Empréstimos</button>
+ <button data-page="readers"><svg><use href="#people"/></svg>Leitores</button>
+</nav>
+<main>
+ <section id="home">
+  <h1>O que você quer fazer?</h1>
+  <div class="actions">
+   <button class="act main" data-do="lend"><svg><use href="#out"/></svg>Emprestar livro</button>
+   <button class="act" data-do="return"><svg><use href="#back"/></svg>Devolver livro</button>
+   <button class="act" data-do="add"><svg><use href="#plus"/></svg>Cadastrar livro</button>
+  </div>
+  <label for="homeSearch">Procurar um livro</label>
+  <input id="homeSearch" type="search" placeholder="Código, título, autor ou gênero">
+  <p class="totals" id="totals"></p>
+  <h2>Atrasados</h2><div class="sheet" id="late"></div>
+ </section>
+ <section id="books" hidden>
+  <h1>Acervo</h1>
+  <label for="bookSearch">Procurar um livro</label>
+  <input id="bookSearch" type="search" placeholder="Código, título, autor ou gênero">
+  <div class="filters"><button data-f="all" aria-pressed="true">Todos</button><button data-f="yes" aria-pressed="false">Disponíveis</button><button data-f="no" aria-pressed="false">Todos emprestados</button></div>
+  <div class="legend">Cada etiqueta é um exemplar: <span class="tag">na estante</span><span class="tag out">emprestado</span></div>
+  <div class="sheet" id="list"></div>
+ </section>
+ <section id="loans" hidden><h1>Empréstimos</h1><h2>Em aberto</h2><div class="sheet" id="open"></div><h2>Já devolvidos</h2><div class="sheet" id="done"></div></section>
+ <section id="readers" hidden><h1>Leitores</h1><h2>Quem está com livros</h2><div class="sheet" id="people-list"></div></section>
+</main>
+<dialog id="panel" aria-labelledby="ptitle"><header><h3 id="ptitle"></h3><button class="btn" style="min-width:0" id="close">Fechar</button></header><div id="pbody"></div></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const TODAY=new Date(2026,11,7);
+const readers=['Ana Souza, 9º A','João Reis, 5º B','Lia Nunes, 6º A','Pedro Lima, 7º B','Bia Rocha, 4º A','Rita Alves, professora'];
+let seq=1; const pad=n=>String(n).padStart(4,'0');
+const mk=(t,a,g,n)=>({t,a,g,codes:Array.from({length:n},()=>pad(seq++))});
+const books=[mk('Dom Casmurro','Machado de Assis','Romance',3),mk('O Pequeno Príncipe','Antoine de Saint-Exupéry','Infantil',4),mk('Capitães da Areia','Jorge Amado','Romance',1),mk('A Bolsa Amarela','Lygia Bojunga','Infantil',2),mk('Vidas Secas','Graciliano Ramos','Romance',2),mk('O Menino Maluquinho','Ziraldo','Infantil',5),mk('Quarto de Despejo','Carolina Maria de Jesus','Diário',1)];
+const d=(day,month)=>new Date(2026,month-1,day);
+const loans=[
+ {code:'0001',who:readers[0],from:d(1,12),due:d(15,12)},
+ {code:'0004',who:readers[1],from:d(3,12),due:d(17,12)},
+ {code:'0005',who:readers[2],from:d(4,12),due:d(18,12)},
+ {code:'0008',who:readers[3],from:d(14,11),due:d(28,11)},
+ {code:'0013',who:readers[4],from:d(2,12),due:d(16,12)},
+ {code:'0002',who:readers[5],from:d(12,11),due:d(26,11),back:d(20,11)}
+];
+const q=s=>document.querySelector(s), all=s=>document.querySelectorAll(s);
+const plain=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=x=>x.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+const openLoan=c=>loans.find(l=>l.code===c&&!l.back);
+const bookOf=c=>books.find(b=>b.codes.includes(c));
+const isLate=l=>!l.back&&l.due<TODAY;
+const freeCodes=b=>b.codes.filter(c=>!openLoan(c));
+let filter='all';
+
+function loanRow(l){
+ const b=bookOf(l.code);
+ return `<div class="row ${isLate(l)?'late':''}"><div><b>${esc(b.t)}</b><small>Código ${l.code}</small></div><div>${l.who}<small>Saiu ${fmt(l.from)}, ${l.back?'voltou '+fmt(l.back):'devolver até '+fmt(l.due)}</small>${isLate(l)?`<small class="bad">Atrasado há ${Math.round((TODAY-l.due)/864e5)} dias</small>`:''}</div>${l.back?'<span></span>':`<button class="btn" data-do="return" data-code="${l.code}">Devolver</button>`}</div>`;
+}
+const fill=(id,items,empty)=>q(id).innerHTML=items.join('')||`<p class="empty">${empty}</p>`;
+
+function render(){
+ const term=plain(q('#bookSearch').value.trim());
+ const found=books.filter(b=>plain(`${b.t} ${b.a} ${b.g} ${b.codes.join(' ')}`).includes(term)&&(filter==='all'||(filter==='yes')===(freeCodes(b).length>0)));
+ fill('#list',found.map(b=>{const n=freeCodes(b).length;return `<div class="row"><div><b>${esc(b.t)}</b><small>${esc(b.a)}, ${esc(b.g)}</small><small class="${n?'':'bad'}">${n?`${n} de ${b.codes.length} na estante`:'Todos emprestados'}</small></div><div class="tags">${b.codes.map(c=>`<span class="tag ${openLoan(c)?'out':''}" title="${openLoan(c)?'Emprestado':'Na estante'}">${c}</span>`).join('')}</div><button class="btn ${n?'solid':''}" data-do="${n?'lend':'return'}" data-code="${n?freeCodes(b)[0]:b.codes[0]}">${n?'Emprestar':'Devolver'}</button></div>`}),'Nenhum livro com essa busca. Confira o código ou o nome.');
+ const open=loans.filter(l=>!l.back);
+ const total=books.reduce((s,b)=>s+b.codes.length,0);
+ q('#totals').innerHTML=`<b>${books.length}</b> títulos e <b>${total}</b> exemplares: <b>${total-open.length}</b> na estante, <b>${open.length}</b> emprestados.`;
+ fill('#late',open.filter(isLate).map(loanRow),'Nenhum livro atrasado.');
+ fill('#open',open.map(loanRow),'Nenhum livro emprestado.');
+ fill('#done',loans.filter(l=>l.back).map(loanRow),'Nenhuma devolução ainda.');
+ fill('#people-list',readers.map(r=>{const mine=open.filter(l=>l.who===r);return `<div class="row"><b>${r}</b><div>${mine.map(l=>esc(bookOf(l.code).t)).join(', ')||'<small>Nenhum livro</small>'}</div><span></span></div>`}),'');
+}
+function show(p){
+ all('main section').forEach(s=>s.hidden=s.id!==p);
+ all('[data-page]').forEach(b=>b.dataset.page===p?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+}
+let toastTimer;
+function done(msg){q('#panel').close();render();q('#toast').textContent=msg;clearTimeout(toastTimer);toastTimer=setTimeout(()=>q('#toast').textContent='',4000)}
+
+function panel(kind,code=''){
+ const body=q('#pbody');
+ if(kind==='add'){
+  q('#ptitle').textContent='Cadastrar livro';
+  body.innerHTML=`<form id="f"><label for="t">Título</label><input id="t" required><label for="a">Autor</label><input id="a" required><label for="g">Gênero</label><input id="g" required><label for="n">Quantos exemplares?</label><input id="n" type="number" min="1" max="50" value="1" required><p class="found" id="preview"></p><button class="btn solid confirm">Cadastrar</button></form>`;
+  const preview=()=>{const n=Math.min(50,Math.max(1,+q('#n').value||1));q('#preview').textContent=`Códigos gerados: ${pad(seq)}${n>1?' a '+pad(seq+n-1):''}. Anote na etiqueta de cada livro.`};
+  q('#n').oninput=preview;preview();
+  q('#f').onsubmit=e=>{e.preventDefault();books.push(mk(q('#t').value,q('#a').value,q('#g').value,Math.min(50,+q('#n').value)));done('Livro cadastrado')};
+ }else{
+  const lend=kind==='lend';
+  q('#ptitle').textContent=lend?'Emprestar livro':'Devolver livro';
+  const due=new Date(TODAY);due.setDate(due.getDate()+14);
+  body.innerHTML=`<form id="f"><label for="c">Código do livro</label><input id="c" inputmode="numeric" placeholder="Ex.: 0006" value="${code}" autocomplete="off"><div class="found" id="info" role="status"></div>${lend?`<label for="r">Quem vai levar?</label><select id="r" required><option value="">Escolha o leitor</option>${readers.map(r=>`<option>${r}</option>`).join('')}</select><label for="u">Devolver até</label><input id="u" type="date" required value="${due.toISOString().slice(0,10)}">`:''}<button class="btn solid confirm" id="ok">${lend?'Emprestar':'Confirmar devolução'}</button></form>`;
+  const current=()=>{const v=q('#c').value.trim();return v?pad(v):''};
+  const check=()=>{
+   const c=current(),b=bookOf(c),l=openLoan(c);
+   let text='Digite o número da etiqueta do livro.',ok=false;
+   if(c&&!b)text=`<span class="bad">Não há livro com o código ${esc(c)}.</span>`;
+   else if(b){ok=lend?!l:!!l;text=`<b>${esc(b.t)}</b>, ${esc(b.a)}<br>`+(lend?(l?`<span class="bad">Já está com ${l.who}.</span>`:'Está na estante.'):(l?`Está com ${l.who} desde ${fmt(l.from)}.`:'<span class="bad">Esse exemplar não está emprestado.</span>'))}
+   q('#info').innerHTML=text;q('#ok').disabled=!ok;
+  };
+  q('#c').oninput=check;check();
+  q('#f').onsubmit=e=>{
+   e.preventDefault();const c=current();
+   if(lend){const [y,m,day]=q('#u').value.split('-');loans.push({code:c,who:q('#r').value,from:TODAY,due:new Date(y,m-1,day)});done('Livro emprestado')}
+   else{openLoan(c).back=TODAY;done('Livro devolvido')}
+  };
+ }
+ q('#panel').showModal();
+}
+document.addEventListener('click',e=>{
+ const page=e.target.closest('[data-page]'),act=e.target.closest('[data-do]'),f=e.target.closest('[data-f]');
+ if(page)show(page.dataset.page);
+ if(act)panel(act.dataset.do,act.dataset.code);
+ if(f){filter=f.dataset.f;all('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===f));render()}
+});
+q('#close').onclick=()=>q('#panel').close();
+q('#bookSearch').oninput=render;
+q('#homeSearch').oninput=e=>{q('#bookSearch').value=e.target.value;e.target.value='';show('books');render();q('#bookSearch').focus()};
+render();
+</script>
+</body>
+</html>

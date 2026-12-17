@@ -1,0 +1,11 @@
+bin/
+obj/
+node_modules/
+dist/
+backend/Biblioteca.Api/wwwroot/
+*.db
+*.db-*
+settings.json
+publish/
+installer/Output/
+.superpowers/

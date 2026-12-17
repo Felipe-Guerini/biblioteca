@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/Biblioteca.Api/Biblioteca.Api.csproj" />
+    <Project Path="backend/Biblioteca.Tests/Biblioteca.Tests.csproj" />
+  </Folder>
+</Solution>

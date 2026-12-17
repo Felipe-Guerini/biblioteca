@@ -1,0 +1,36 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+
+namespace Biblioteca.Tests;
+
+/// <summary>Sobe o sistema em memória, com uma pasta de dados descartável e relógio controlado.</summary>
+public sealed class ApiFactory : WebApplicationFactory<Program>
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("biblioteca-test-").FullName;
+
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero));
+    public string DataDir => Path.Combine(_root, "data");
+    public string DatabaseFile => Path.Combine(DataDir, "biblioteca.db");
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        var webRoot = Directory.CreateDirectory(Path.Combine(_root, "wwwroot")).FullName;
+        File.WriteAllText(Path.Combine(webRoot, "index.html"), "<!DOCTYPE html><title>tela</title>");
+
+        builder.UseSetting("DataDir", DataDir);
+        builder.UseWebRoot(webRoot);
+        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (!disposing) return;
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+    }
+}

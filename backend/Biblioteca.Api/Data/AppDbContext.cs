@@ -1,4 +1,5 @@
 using Biblioteca.Api.Features.Books;
+using Biblioteca.Api.Features.Readers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -9,4 +10,5 @@ namespace Biblioteca.Api.Data;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<IdentityUser>(options)
 {
     public DbSet<Book> Books => Set<Book>();
+    public DbSet<Reader> Readers => Set<Reader>();
 }

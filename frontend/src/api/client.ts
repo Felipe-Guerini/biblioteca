@@ -20,7 +20,10 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
   }
 
   const data = await res.json().catch(() => null)
-  if (res.ok) return data as T
+  if (res.ok) {
+    if (init?.method && init.method !== 'GET') window.dispatchEvent(new Event('data-changed'))
+    return data as T
+  }
 
   // No login, 401 quer dizer senha errada; nas outras rotas, a sessão venceu.
   if (res.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('session-expired'))

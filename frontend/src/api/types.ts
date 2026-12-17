@@ -7,3 +7,6 @@ export type Book = {
   copies: number
   available: number
 }
+
+export type ReaderType = 'student' | 'teacher' | 'staff'
+export type Reader = { id: number; name: string; type: ReaderType; className: string | null }

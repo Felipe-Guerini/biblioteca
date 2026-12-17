@@ -6,9 +6,9 @@
 - Visual aprovado: `docs/design/mockup-v3.html`
 
 ## Situação
-- Etapas 1 (base), 2 (login na API) e 3 (layout e tela de login) prontas, no ramo `desenvolvimento`.
-- Testes: 13 no C# (`dotnet test`) e 5 nas telas (`npm --prefix frontend test -- --run`).
-- Próxima: **etapa 4, livros**.
+- Etapas 1 (base), 2 (login na API), 3 (layout e login) e 4 (acervo) prontas, no ramo `desenvolvimento`.
+- Testes: 29 no C# (`dotnet test`) e 10 nas telas (`npm --prefix frontend test -- --run`).
+- Próxima: **etapa 5, leitores**.
 - O usuário rodou o sistema e conseguiu entrar. O banco dele está em `C:\ProgramData\Biblioteca`: não apagar.
 
 ## Como trabalhar

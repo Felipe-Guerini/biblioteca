@@ -1,6 +1,7 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
 using Biblioteca.Api.Features.Auth;
+using Biblioteca.Api.Features.Books;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,6 +55,7 @@ app.UseStaticFiles();
 var api = app.MapGroup("/api").RequireAuthorization().DisableCookieRedirect();
 api.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 api.MapAuth();
+api.MapBooks();
 api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
 

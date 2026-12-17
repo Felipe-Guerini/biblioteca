@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { api } from './api/client'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/Toast'
+import { Books } from './pages/Books'
 import { Login } from './pages/Login'
 
 type Status = { setupNeeded: boolean; userName: string | null }
@@ -58,7 +59,7 @@ export default function App() {
         <Routes>
           <Route element={<Layout />}>
             <Route path="/" element={<Soon title="Início" />} />
-            <Route path="/acervo" element={<Soon title="Acervo" />} />
+            <Route path="/acervo" element={<Books />} />
             <Route path="/emprestimos" element={<Soon title="Empréstimos" />} />
             <Route path="/leitores" element={<Soon title="Leitores" />} />
             <Route path="/configuracoes" element={

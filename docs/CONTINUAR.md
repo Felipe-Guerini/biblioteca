@@ -6,9 +6,9 @@
 - Visual aprovado: `docs/design/mockup-v3.html`
 
 ## Situação
-- Etapas 1 (base), 2 (login na API), 3 (layout e login) e 4 (acervo) prontas, no ramo `desenvolvimento`.
-- Testes: 29 no C# (`dotnet test`) e 10 nas telas (`npm --prefix frontend test -- --run`).
-- Próxima: **etapa 5, leitores**.
+- As 10 etapas do plano estão feitas, no ramo `desenvolvimento`. Instalador em `installer/Output` (fora do Git).
+- Testes: 101 no C# (`dotnet test`) e 20 nas telas (`npm --prefix frontend test -- --run`).
+- **Falta:** testar o instalador num PC (usuário sem administrador, sem internet, reiniciar), capturas de tela para o README e, se o usuário pedir, publicar no GitHub.
 - O usuário rodou o sistema e conseguiu entrar. O banco dele está em `C:\ProgramData\Biblioteca`: não apagar.
 
 ## Como trabalhar

@@ -69,5 +69,15 @@ public sealed class LauncherTests : IDisposable
         Assert.Equal((1, 0), await Counts());
     }
 
+    [Fact]
+    public void Second_instance_is_detected_however_the_folder_is_written()
+    {
+        var folder = factory.DataDir;
+        using var first = Launcher.TryBecomeOnlyInstance(folder);
+
+        Assert.NotNull(first);
+        Assert.Null(Launcher.TryBecomeOnlyInstance(folder.Replace('\\', '/').ToUpperInvariant() + "/"));
+    }
+
     public void Dispose() => factory.Dispose();
 }

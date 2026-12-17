@@ -23,7 +23,9 @@ public static class Launcher
     /// <summary>Devolve null se o sistema já estiver aberto neste computador.</summary>
     public static Mutex? TryBecomeOnlyInstance(string dataDir)
     {
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dataDir.ToUpperInvariant())))[..16];
+        // "C:/x", "C:\x" e "C:\x\" são a mesma pasta.
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir)).ToUpperInvariant();
+        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)))[..16];
         try
         {
             var mutex = new Mutex(initiallyOwned: false, $@"Global\Biblioteca-{key}", out var created);

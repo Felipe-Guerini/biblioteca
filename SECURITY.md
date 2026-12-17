@@ -12,7 +12,8 @@ O sistema roda num único computador e só atende `localhost`. Nenhum sistema é
 | Senha roubada do banco | Guardada só como hash (ASP.NET Core Identity) | |
 | Sessão | Cookie `HttpOnly` e `SameSite=Strict`; trocar a senha derruba as outras sessões | `SecurityTests` |
 | Outro site gravando dados pelo navegador | Confere a origem e só aceita JSON | `SecurityTests` |
-| Código malicioso em título ou nome | O React mostra como texto; CSP só carrega o que é do próprio programa | `Books.test.tsx` |
+| Código malicioso em título ou nome | O React mostra como texto; CSP só carrega o que é do próprio programa, sem nada embutido | `Books.test.tsx`, `SecurityTests` |
+| Outro site dividindo janela ou lendo arquivos daqui | Cabeçalhos `Cross-Origin-*` em `same-origin`; câmera, microfone e localização desligados | `SecurityTests` |
 | Injeção de SQL | Consultas parametrizadas (Entity Framework) | `SecurityTests` |
 | Pedidos enormes ou em excesso | Corpo até 100 KB, até 100 conexões, limites de tamanho nos campos | `SecurityTests` |
 | Detalhes técnicos vazando | Erros viram frase simples; o detalhe vai para `erros.log` | `SecurityTests` |
@@ -26,7 +27,8 @@ O sistema roda num único computador e só atende `localhost`. Nenhum sistema é
 - **Um só usuário do sistema:** sem perfis diferentes.
 - **Banco e cópias sem criptografia:** quem usa o computador ou pega o pendrive consegue ler. Guarde o pendrive com cuidado.
 - **Qualquer usuário do Windows nesse PC** pode ler e alterar `%ProgramData%\Biblioteca` (é o que permite usar sem administrador).
-- **"Redefinir senha"** não pede a senha antiga: quem está no computador pode criar um novo administrador. Os dados ficam.
+- **"Redefinir senha"** não pede a senha antiga: apaga todas as contas, e quem está no computador pode criar um novo administrador. Os dados ficam.
+- **"Cadastre-se"** é aberto a quem está no computador, mas a conta só entra depois que o único administrador aprovar (no máximo 10 esperando). Só o administrador aprova e remove contas, muda a pasta das cópias e restaura.
 - **Instalador sem assinatura digital:** o Windows mostra um aviso ao instalar. Use só o arquivo gerado por você.
 - **Vírus no próprio computador:** o sistema não protege contra um PC já infectado. Mantenha antivírus e Windows atualizados. O Windows 10 encerrou o suporte normal em outubro de 2025.
 - **Ataque de negação de serviço (DDoS):** pela rede não é possível, pois o sistema não é alcançável de fora. Um programa no próprio PC ainda poderia atrapalhar ou bloquear o login por 5 minutos.

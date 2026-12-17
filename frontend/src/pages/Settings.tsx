@@ -16,13 +16,16 @@ const actions: Record<string, string> = {
   'undo-return': 'Desfez a devolução',
   'archive-book': 'Arquivou o livro',
   'archive-reader': 'Arquivou o leitor',
+  'approve-user': 'Aprovou o cadastro',
+  'remove-user': 'Removeu a conta',
 }
 
-/** Cópia de segurança, senha, histórico de ações e saída. */
-export function Settings({ onLeave }: { onLeave: () => void }) {
+/** Cópia de segurança, usuários, senha, histórico de ações e saída. */
+export function Settings({ admin, onLeave }: { admin: boolean; onLeave: () => void }) {
   return <>
     <h1>Configurações</h1>
-    <BackupSection />
+    <BackupSection admin={admin} />
+    {admin && <UsersSection />}
     <PasswordSection />
     <AuditSection />
     <h2>Sair</h2>
@@ -30,7 +33,7 @@ export function Settings({ onLeave }: { onLeave: () => void }) {
   </>
 }
 
-function BackupSection() {
+function BackupSection({ admin }: { admin: boolean }) {
   const { data, error } = useLoad<Backup>('/api/backup')
   const [folder, setFolder] = useState<string>()
   const [confirming, setConfirming] = useState<string>()
@@ -52,10 +55,12 @@ function BackupSection() {
     <p className="totals">Última cópia: <b>{data?.lastBackupOn ? `${shortDate(data.lastBackupOn)}/${data.lastBackupOn.slice(0, 4)}` : 'nenhuma'}</b></p>
 
     <form onSubmit={saveFolder}>
+      {admin && <>
       <label htmlFor="folder">Pasta das cópias (exemplo: E:\Biblioteca)</label>
       <input id="folder" value={folder ?? data?.folder ?? ''} onChange={e => setFolder(e.target.value)} />
+      </>}
       <div className="buttons start">
-        <button className="btn" disabled={action.sending}>Guardar pasta</button>
+        {admin && <button className="btn" disabled={action.sending}>Guardar pasta</button>}
         <button type="button" className="btn solid" disabled={action.sending}
           onClick={() => action.send(() => api('/api/backup', { method: 'POST' }), () => toast('Cópia feita'))}>
           Copiar agora
@@ -81,9 +86,54 @@ function BackupSection() {
               </button>
               <button type="button" className="btn" onClick={() => setConfirming(undefined)}>Não, voltar</button>
             </div>
-            : <button type="button" className="btn" aria-label={`Restaurar a cópia de ${dayOf(file)}`} onClick={() => setConfirming(file)}>
+            : admin && <button type="button" className="btn" aria-label={`Restaurar a cópia de ${dayOf(file)}`} onClick={() => setConfirming(file)}>
               Restaurar
             </button>}
+        </div>
+      ))}
+    </div>
+  </>
+}
+
+type Account = { id: string; userName: string; pending: boolean; isAdmin: boolean }
+
+function UsersSection() {
+  const { data, error } = useLoad<Account[]>('/api/users')
+  const [removing, setRemoving] = useState<string>()
+  const action = useSend()
+  const toast = useToast()
+
+  return <>
+    <h2>Usuários</h2>
+    <p>Quem se cadastra só entra depois que você aprovar. Aprove apenas quem você conhece.</p>
+    {(error || action.error) && <p className="bad" role="alert">{error || action.error}</p>}
+    <div className="sheet">
+      {data?.map(user => (
+        <div className="row" key={user.id}>
+          <b>{user.userName}</b>
+          <span>{user.isAdmin ? 'Administrador' : user.pending ? 'Esperando aprovação' : 'Pode entrar'}</span>
+          {user.isAdmin ? <span /> : removing === user.id
+            ? <div className="buttons">
+              <button type="button" className="btn solid" disabled={action.sending}
+                onClick={() => action.send(
+                  () => api(`/api/users/${user.id}`, { method: 'DELETE' }),
+                  () => { setRemoving(undefined); toast('Conta removida') })}>
+                Sim, remover {user.userName}
+              </button>
+              <button type="button" className="btn" onClick={() => setRemoving(undefined)}>Não, voltar</button>
+            </div>
+            : <div className="buttons">
+              {user.pending && <button type="button" className="btn solid" disabled={action.sending}
+                aria-label={`Aprovar ${user.userName}`}
+                onClick={() => action.send(
+                  () => api(`/api/users/${user.id}/approve`, { method: 'POST' }),
+                  () => toast('Cadastro aprovado'))}>
+                Aprovar
+              </button>}
+              <button type="button" className="btn" aria-label={`Remover ${user.userName}`} onClick={() => setRemoving(user.id)}>
+                Remover
+              </button>
+            </div>}
         </div>
       ))}
     </div>

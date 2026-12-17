@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Biblioteca.Api.Common;
+using Biblioteca.Api.Data;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,7 +9,7 @@ namespace Biblioteca.Api.Features.Auth;
 public record Credentials(string? UserName, string? Password);
 public record PasswordChange(string? Current, string? Next);
 
-/// <summary>Rotas de entrada: primeiro uso, login, saída e troca de senha.</summary>
+/// <summary>Rotas de entrada: primeiro uso, cadastro, login, saída e troca de senha.</summary>
 public static class AuthEndpoints
 {
     public const int MinPasswordLength = 6;
@@ -37,6 +38,7 @@ public static class AuthEndpoints
         var auth = api.MapGroup("/auth");
         auth.MapGet("/status", Status).AllowAnonymous();
         auth.MapPost("/setup", Setup).AllowAnonymous();
+        auth.MapPost("/register", Register).AllowAnonymous();
         auth.MapPost("/login", (Credentials body, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn) =>
             OneAtATime(() => Login(body, users, signIn))).AllowAnonymous();
         auth.MapPost("/logout", Logout);
@@ -49,7 +51,8 @@ public static class AuthEndpoints
         Results.Ok(new
         {
             setupNeeded = !await users.Users.AnyAsync(),
-            userName = user.Identity?.IsAuthenticated == true ? user.Identity.Name : null
+            userName = user.Identity?.IsAuthenticated == true ? user.Identity.Name : null,
+            isAdmin = Accounts.IsAdmin(user)
         });
 
     private static async Task<IResult> Setup(
@@ -81,15 +84,60 @@ public static class AuthEndpoints
         }
     }
 
+    private static async Task<IResult> Register(Credentials body, UserManager<IdentityUser> users, AppDbContext db)
+    {
+        var name = body.UserName?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > MaxLength)
+            return ApiError.BadRequest("Informe o nome de usuário.");
+        if (body.Password is not { Length: >= MinPasswordLength and <= MaxLength })
+            return ApiError.BadRequest(ShortPassword);
+
+        await SetupLock.WaitAsync();
+        try
+        {
+            if (!await users.Users.AnyAsync())
+                return ApiError.Conflict("Crie primeiro o administrador.");
+            if (await db.UserClaims.CountAsync(c => c.ClaimValue == Accounts.Pending) >= Accounts.MaxPending)
+                return Results.Json(new { error = "Há cadastros demais esperando. Fale com o administrador." },
+                    statusCode: StatusCodes.Status429TooManyRequests);
+            if (await users.FindByNameAsync(name) is not null)
+                return ApiError.Conflict("Esse nome já existe. Escolha outro.");
+
+            // Junto ou nada: uma conta sem a marca valeria como administrador.
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var user = new IdentityUser(name);
+            if (!(await users.CreateAsync(user, body.Password)).Succeeded ||
+                !(await users.AddClaimAsync(user, new Claim(Accounts.Claim, Accounts.Pending))).Succeeded)
+                return ApiError.BadRequest("Não foi possível criar o usuário. Tente outro nome.");
+            await transaction.CommitAsync();
+            return Results.Ok();
+        }
+        finally
+        {
+            SetupLock.Release();
+        }
+    }
+
     private static async Task<IResult> Login(
         Credentials body, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn)
     {
         var user = string.IsNullOrWhiteSpace(body.UserName) ? null : await users.FindByNameAsync(body.UserName.Trim());
         if (user is not null && await users.IsLockedOutAsync(user)) return Locked();
 
-        var ok = user is not null && body.Password is { Length: > 0 and <= MaxLength } &&
-                 (await signIn.PasswordSignInAsync(user, body.Password,
-                     isPersistent: false, lockoutOnFailure: true)).Succeeded;
+        var ok = false;
+        if (user is not null && body.Password is { Length: > 0 and <= MaxLength })
+        {
+            // Conta que ainda não foi aprovada: só avisa isso a quem acertou a senha.
+            if ((await users.GetClaimsAsync(user)).Any(c => c.Type == Accounts.Claim && c.Value == Accounts.Pending))
+            {
+                if ((await signIn.CheckPasswordSignInAsync(user, body.Password, lockoutOnFailure: true)).Succeeded)
+                    return Results.Json(new { error = "Seu cadastro ainda espera a aprovação do administrador." },
+                        statusCode: StatusCodes.Status403Forbidden);
+            }
+            else
+                ok = (await signIn.PasswordSignInAsync(user, body.Password,
+                    isPersistent: false, lockoutOnFailure: true)).Succeeded;
+        }
 
         return ok
             ? Results.Ok()

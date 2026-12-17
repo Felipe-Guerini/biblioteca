@@ -52,6 +52,10 @@ public sealed class SecurityTests : IDisposable
         Assert.Equal("nosniff", Header("X-Content-Type-Options"));
         Assert.Equal("no-referrer", Header("Referrer-Policy"));
         Assert.Equal("DENY", Header("X-Frame-Options"));
+        Assert.DoesNotContain("unsafe-", Header("Content-Security-Policy"));
+        Assert.Equal("same-origin", Header("Cross-Origin-Opener-Policy"));
+        Assert.Equal("same-origin", Header("Cross-Origin-Resource-Policy"));
+        Assert.Equal("camera=(), microphone=(), geolocation=()", Header("Permissions-Policy"));
     }
 
     [Theory]

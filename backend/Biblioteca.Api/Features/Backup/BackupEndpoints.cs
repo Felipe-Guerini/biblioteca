@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Auth;
 using Biblioteca.Api.Features.Loans;
 
 namespace Biblioteca.Api.Features.Backup;
@@ -24,12 +25,13 @@ public static class BackupEndpoints
                 return ApiError.BadRequest("Não dá para usar essa pasta. Escreva o caminho completo, como E:\\Biblioteca.");
             service.Copy(overwrite: true);
             return Status(service);
-        });
+        }).RequireAuthorization(Accounts.AdminOnly);
 
         // Segura a mesma trava dos empréstimos: nada é gravado enquanto os dados são trocados.
         backup.MapPost("/restore", (RestoreInput body, BackupService service, LoanService loans, AppDbContext db) =>
             loans.Locked(() => Task.FromResult(
-                service.Restore(body.FileName, db) is { } problem ? ApiError.BadRequest(problem) : Results.Ok())));
+                service.Restore(body.FileName, db) is { } problem ? ApiError.BadRequest(problem) : Results.Ok())))
+            .RequireAuthorization(Accounts.AdminOnly);
     }
 
     private static IResult Status(BackupService service) => Results.Ok(new

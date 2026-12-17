@@ -10,7 +10,7 @@ import { Login } from './pages/Login'
 import { Readers } from './pages/Readers'
 import { Settings } from './pages/Settings'
 
-type Status = { setupNeeded: boolean; userName: string | null }
+type Status = { setupNeeded: boolean; userName: string | null; isAdmin?: boolean }
 
 function Soon({ title }: { title: string }) {
   return <>
@@ -66,7 +66,7 @@ export default function App() {
             <Route path="/acervo" element={<Books />} />
             <Route path="/emprestimos" element={<Loans />} />
             <Route path="/leitores" element={<Readers />} />
-            <Route path="/configuracoes" element={<Settings onLeave={leave} />} />
+            <Route path="/configuracoes" element={<Settings admin={!!status.isAdmin} onLeave={leave} />} />
             <Route path="*" element={<Soon title="Página não encontrada" />} />
           </Route>
         </Routes>

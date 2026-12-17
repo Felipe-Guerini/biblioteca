@@ -17,7 +17,7 @@ public static class Launcher
         args.Contains("--redefinir-senha") ? LaunchMode.ResetPassword :
         args.Contains("--demo") ? LaunchMode.Demo : LaunchMode.Normal;
 
-    /// <summary>Apaga o administrador. Livros, leitores e empréstimos ficam.</summary>
+    /// <summary>Apaga todas as contas. Livros, leitores e empréstimos ficam.</summary>
     public static Task ResetPassword(AppDbContext db) => db.Users.ExecuteDeleteAsync();
 
     /// <summary>Devolve null se o sistema já estiver aberto neste computador.</summary>

@@ -47,7 +47,9 @@ builder.Services
     .AddUserManager<ClockedUserManager>()
     .AddSignInManager();
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
-builder.Services.AddAuthorization();
+// Só o administrador (a primeira conta) passa nas rotas marcadas com "admin".
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Accounts.AdminOnly, policy => policy.RequireAssertion(context => Accounts.IsAdmin(context.User)));
 // Confere a sessão a cada pedido: trocar a senha derruba as outras sessões na hora.
 builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
 builder.Services.ConfigureApplicationCookie(options =>
@@ -133,6 +135,7 @@ app.UseStaticFiles();
 var api = app.MapGroup("/api").RequireAuthorization().DisableCookieRedirect();
 api.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 api.MapAuth();
+api.MapAccounts();
 api.MapBooks();
 api.MapReaders();
 api.MapLoans();

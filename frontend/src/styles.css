@@ -93,3 +93,5 @@ dialog .confirm{width:100%;margin-top:24px;padding:16px}
 .stacked .row{grid-template-columns:minmax(0,1fr);gap:4px}
 .warning{margin:0 0 4px;padding:14px;border:2px solid var(--stamp);border-radius:10px;background:#fff;color:var(--stamp);font-weight:700}
 @media(max-width:900px){.actions{grid-template-columns:minmax(0,1fr)}}
+
+.buttons.start{justify-content:flex-start}

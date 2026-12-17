@@ -25,3 +25,6 @@ export type Loan = {
 }
 
 export type Summary = { titles: number; copies: number; available: number; loaned: number; late: Loan[] }
+
+export type Backup = { folder: string; lastBackupOn: string | null; warning: string | null; files: string[] }
+export type AuditEntry = { id: number; at: string; user: string; action: string; detail: string }

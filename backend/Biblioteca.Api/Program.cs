@@ -2,6 +2,7 @@ using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
 using Biblioteca.Api.Features.Audit;
 using Biblioteca.Api.Features.Auth;
+using Biblioteca.Api.Features.Backup;
 using Biblioteca.Api.Features.Books;
 using Biblioteca.Api.Features.Loans;
 using Biblioteca.Api.Features.Readers;
@@ -16,6 +17,8 @@ builder.Services.AddSingleton(sp =>
     new AppPaths(sp.GetRequiredService<IConfiguration>()["DataDir"] ?? AppPaths.DefaultDataDir));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<LoanService>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddHostedService<DailyBackup>();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseSqlite($"Data Source={sp.GetRequiredService<AppPaths>().DatabaseFile}"));
 
@@ -64,7 +67,16 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     Directory.CreateDirectory(scope.ServiceProvider.GetRequiredService<AppPaths>().DataDir);
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    var backup = app.Services.GetRequiredService<BackupService>();
+
+    // Antes de mudar a estrutura de um banco que já existe, guarda uma cópia dele.
+    if (File.Exists(scope.ServiceProvider.GetRequiredService<AppPaths>().DatabaseFile) && database.GetPendingMigrations().Any())
+        backup.CopyBefore("atualizar");
+
+    database.Migrate();
+    // Cópia do dia. Se falhar, vira aviso na tela; o sistema abre do mesmo jeito.
+    backup.Copy(overwrite: false);
 }
 
 // Proteções, valendo para tudo que vem depois.
@@ -89,6 +101,7 @@ api.MapReaders();
 api.MapLoans();
 api.MapSummary();
 api.MapAudit();
+api.MapBackup();
 api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
 

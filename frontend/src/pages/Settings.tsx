@@ -1,0 +1,135 @@
+import { useState, type FormEvent } from 'react'
+import { api } from '../api/client'
+import type { AuditEntry, Backup } from '../api/types'
+import { useLoad } from '../api/useLoad'
+import { useToast } from '../components/Toast'
+import { useSend } from '../components/useSend'
+import { shortDate } from '../format'
+
+/** "biblioteca-2026-12-07.db" vira "07/12/2026". */
+const dayOf = (file: string) => `${shortDate(file.slice(11, 21))}/${file.slice(11, 15)}`
+
+const actions: Record<string, string> = {
+  lend: 'Emprestou',
+  return: 'Recebeu de volta',
+  'undo-lend': 'Desfez o empréstimo',
+  'undo-return': 'Desfez a devolução',
+  'archive-book': 'Arquivou o livro',
+  'archive-reader': 'Arquivou o leitor',
+}
+
+/** Cópia de segurança, senha, histórico de ações e saída. */
+export function Settings({ onLeave }: { onLeave: () => void }) {
+  return <>
+    <h1>Configurações</h1>
+    <BackupSection />
+    <PasswordSection />
+    <AuditSection />
+    <h2>Sair</h2>
+    <button type="button" className="btn" onClick={onLeave}>Sair do sistema</button>
+  </>
+}
+
+function BackupSection() {
+  const { data, error } = useLoad<Backup>('/api/backup')
+  const [folder, setFolder] = useState<string>()
+  const [confirming, setConfirming] = useState<string>()
+  const action = useSend()
+  const toast = useToast()
+
+  function saveFolder(event: FormEvent) {
+    event.preventDefault()
+    action.send(
+      () => api('/api/backup/folder', { method: 'PUT', body: { folder: folder ?? data?.folder } }),
+      () => toast('Pasta guardada'))
+  }
+
+  return <>
+    <h2>Cópia de segurança</h2>
+    <p>O sistema faz uma cópia por dia. Guarde as cópias num pendrive ou no Google Drive.</p>
+    {data?.warning && <p className="warning" role="alert">{data.warning}</p>}
+    {(error || action.error) && <p className="bad" role="alert">{error || action.error}</p>}
+    <p className="totals">Última cópia: <b>{data?.lastBackupOn ? `${shortDate(data.lastBackupOn)}/${data.lastBackupOn.slice(0, 4)}` : 'nenhuma'}</b></p>
+
+    <form onSubmit={saveFolder}>
+      <label htmlFor="folder">Pasta das cópias (exemplo: E:\Biblioteca)</label>
+      <input id="folder" value={folder ?? data?.folder ?? ''} onChange={e => setFolder(e.target.value)} />
+      <div className="buttons start">
+        <button className="btn" disabled={action.sending}>Guardar pasta</button>
+        <button type="button" className="btn solid" disabled={action.sending}
+          onClick={() => action.send(() => api('/api/backup', { method: 'POST' }), () => toast('Cópia feita'))}>
+          Copiar agora
+        </button>
+      </div>
+    </form>
+
+    <div className="sheet spaced">
+      {data?.files.length === 0 && <p className="empty">Nenhuma cópia nesta pasta.</p>}
+      {data?.files.map(file => (
+        <div className="row" key={file}>
+          <b>Cópia de {dayOf(file)}</b>
+          {confirming === file
+            ? <span>Voltar os dados para {dayOf(file)}? O que foi feito depois sai do sistema.</span>
+            : <span />}
+          {confirming === file
+            ? <div className="buttons">
+              <button type="button" className="btn solid" disabled={action.sending}
+                onClick={() => action.send(
+                  () => api('/api/backup/restore', { method: 'POST', body: { fileName: file } }),
+                  () => { setConfirming(undefined); toast('Dados restaurados') })}>
+                Sim, restaurar
+              </button>
+              <button type="button" className="btn" onClick={() => setConfirming(undefined)}>Não, voltar</button>
+            </div>
+            : <button type="button" className="btn" aria-label={`Restaurar a cópia de ${dayOf(file)}`} onClick={() => setConfirming(file)}>
+              Restaurar
+            </button>}
+        </div>
+      ))}
+    </div>
+  </>
+}
+
+function PasswordSection() {
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const { sending, error, send } = useSend()
+  const toast = useToast()
+
+  function change(event: FormEvent) {
+    event.preventDefault()
+    send(
+      () => api('/api/auth/password', { method: 'POST', body: { current, next } }),
+      () => { setCurrent(''); setNext(''); toast('Senha trocada') })
+  }
+
+  return <>
+    <h2>Trocar a senha</h2>
+    <form onSubmit={change}>
+      {error && <p className="bad" role="alert">{error}</p>}
+      <label htmlFor="current">Senha atual</label>
+      <input id="current" type="password" required autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} />
+      <label htmlFor="next">Senha nova (pelo menos 6 letras ou números)</label>
+      <input id="next" type="password" required minLength={6} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} />
+      <button className="btn" disabled={sending}>Trocar a senha</button>
+    </form>
+  </>
+}
+
+function AuditSection() {
+  const { data } = useLoad<AuditEntry[]>('/api/audit?limit=100')
+
+  return <>
+    <h2>Histórico de ações</h2>
+    <div className="sheet">
+      {data?.length === 0 && <p className="empty">Nada registrado ainda.</p>}
+      {data?.map(entry => (
+        <div className="row" key={entry.id}>
+          <div><b>{actions[entry.action] ?? entry.action}</b><small>{entry.detail}</small></div>
+          <div>{entry.user}<small>{new Date(entry.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></div>
+          <span />
+        </div>
+      ))}
+    </div>
+  </>
+}

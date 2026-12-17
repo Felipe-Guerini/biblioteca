@@ -8,6 +8,7 @@ import { Home } from './pages/Home'
 import { Loans } from './pages/Loans'
 import { Login } from './pages/Login'
 import { Readers } from './pages/Readers'
+import { Settings } from './pages/Settings'
 
 type Status = { setupNeeded: boolean; userName: string | null }
 
@@ -65,12 +66,7 @@ export default function App() {
             <Route path="/acervo" element={<Books />} />
             <Route path="/emprestimos" element={<Loans />} />
             <Route path="/leitores" element={<Readers />} />
-            <Route path="/configuracoes" element={
-              <>
-                <Soon title="Configurações" />
-                <button type="button" className="btn" onClick={leave}>Sair do sistema</button>
-              </>
-            } />
+            <Route path="/configuracoes" element={<Settings onLeave={leave} />} />
             <Route path="*" element={<Soon title="Página não encontrada" />} />
           </Route>
         </Routes>

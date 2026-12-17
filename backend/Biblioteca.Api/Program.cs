@@ -1,5 +1,7 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Auth;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -10,6 +12,29 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseSqlite($"Data Source={sp.GetRequiredService<AppPaths>().DatabaseFile}"));
+
+// Login: senha guardada só como hash e sessão num cookie que o navegador não deixa ler.
+builder.Services
+    .AddIdentityCore<IdentityUser>(options =>
+    {
+        options.Password.RequiredLength = AuthEndpoints.MinPasswordLength;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.User.AllowedUserNameCharacters = ""; // aceita acentos e espaços
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddAuthorization();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.ExpireTimeSpan = TimeSpan.FromHours(12);
+    options.SlidingExpiration = true;
+});
 
 var app = builder.Build();
 
@@ -24,8 +49,12 @@ using (var scope = app.Services.CreateScope())
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" }));
-app.Map("/api/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
+// Tudo em /api exige login, menos o que estiver marcado com AllowAnonymous.
+// DisableCookieRedirect: sem login a resposta é 401, e não um redirecionamento.
+var api = app.MapGroup("/api").RequireAuthorization().DisableCookieRedirect();
+api.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+api.MapAuth();
+api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
 app.MapFallbackToFile("index.html");
 
 app.Run();

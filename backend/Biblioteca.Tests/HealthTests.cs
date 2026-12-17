@@ -18,7 +18,7 @@ public sealed class HealthTests : IDisposable
     [Fact]
     public async Task Unknown_api_route_returns_404_and_not_the_screen()
     {
-        var client = factory.CreateClient();
+        var client = await factory.CreateLoggedClientAsync();
 
         var api = await client.GetAsync("/api/nao-existe");
         var screen = await client.GetAsync("/acervo");

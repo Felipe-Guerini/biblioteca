@@ -24,7 +24,7 @@ O sistema roda num único computador e só atende `localhost`. Nenhum sistema é
 ## O que ficou de fora de propósito
 
 - **HTTPS:** o tráfego não sai do computador.
-- **Um só usuário do sistema:** sem perfis diferentes.
+- **Só dois níveis de acesso:** um administrador e os demais, sem outros perfis.
 - **Banco e cópias sem criptografia:** quem usa o computador ou pega o pendrive consegue ler. Guarde o pendrive com cuidado.
 - **Qualquer usuário do Windows nesse PC** pode ler e alterar `%ProgramData%\Biblioteca` (é o que permite usar sem administrador).
 - **"Redefinir senha"** não pede a senha antiga: apaga todas as contas, e quem está no computador pode criar um novo administrador. Os dados ficam.

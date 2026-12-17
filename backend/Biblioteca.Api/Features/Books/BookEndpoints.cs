@@ -49,7 +49,7 @@ public static class BookEndpoints
         return Results.Ok(dtos);
     }
 
-    private static async Task<IResult> Create(BookInput body, AppDbContext db)
+    private static Task<IResult> Create(BookInput body, AppDbContext db, LoanService loans) => loans.Locked(async () =>
     {
         var book = new Book();
         if (Fill(book, body) is { } problem) return ApiError.BadRequest(problem);
@@ -58,7 +58,7 @@ public static class BookEndpoints
         db.Books.Add(book);
         await db.SaveChangesAsync();
         return Results.Ok(ToDto(book, await Lent(db, book.Id)));
-    }
+    });
 
     private static Task<IResult> Update(int id, BookInput body, AppDbContext db, LoanService loans) => loans.Locked(async () =>
     {

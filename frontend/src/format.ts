@@ -12,3 +12,7 @@ export function dayFromToday(days: number) {
   date.setDate(date.getDate() + days)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
+
+/** Como shortDate, mas com o ano quando não é o de agora. */
+export const loanDate = (iso: string) =>
+  iso.startsWith(String(new Date().getFullYear())) ? shortDate(iso) : `${shortDate(iso)}/${iso.slice(0, 4)}`

@@ -23,7 +23,7 @@ export function ReturnPanel({ open, loanId, bookId, onClose }: {
 }
 
 function ReturnForm({ loanId, bookId, onDone }: { loanId?: number; bookId?: number; onDone: () => void }) {
-  const { data: loans } = useLoad<Loan[]>(`/api/loans?status=open${bookId ? `&bookId=${bookId}` : ''}`)
+  const { data: loans, error: loadError } = useLoad<Loan[]>(`/api/loans?status=open${bookId ? `&bookId=${bookId}` : ''}`)
   const [picked, setPicked] = useState<Loan | null>()
   const { sending, error, send } = useSend()
   const toast = useToast()
@@ -45,7 +45,7 @@ function ReturnForm({ loanId, bookId, onDone }: { loanId?: number; bookId?: numb
 
   return (
     <form onSubmit={giveBack}>
-      {error && <p className="bad" role="alert">{error}</p>}
+      {(error || loadError) && <p className="bad" role="alert">{error || loadError}</p>}
 
       <Picker id="return-loan" label="Qual livro voltou? Procure pelo livro ou pelo nome" items={loans} chosen={loan}
         getLabel={l => l.bookTitle} getDetail={l => `Com ${l.readerName}, desde ${shortDate(l.loanedOn)}`}

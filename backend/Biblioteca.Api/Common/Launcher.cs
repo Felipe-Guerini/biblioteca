@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using Biblioteca.Api.Data;
@@ -38,6 +39,14 @@ public static class Launcher
             return null; // aberto por outro usuário do Windows
         }
     }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr window, string text, string title, uint type);
+
+    public static void Warn(string text) => MessageBoxW(IntPtr.Zero, text, "Biblioteca", 0x30);
+
+    /// <summary>Pergunta Sim ou Não, com o "Não" já marcado.</summary>
+    public static bool Confirm(string text) => MessageBoxW(IntPtr.Zero, text, "Biblioteca", 0x134) == 6;
 
     public static void OpenBrowser(string url) =>
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();

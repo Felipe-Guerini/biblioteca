@@ -27,5 +27,8 @@ export async function api<T>(path: string, init?: { method?: string; body?: unkn
 
   // No login, 401 quer dizer senha errada; nas outras rotas, a sessão venceu.
   if (res.status === 401 && path !== '/api/auth/login') window.dispatchEvent(new Event('session-expired'))
+  // Recusado porque a lista estava velha (já devolvido, já removido): busca de novo.
+  if (init?.method && init.method !== 'GET' && (res.status === 404 || res.status === 409))
+    window.dispatchEvent(new Event('data-changed'))
   throw new ApiFailure(res.status, data?.error ?? GENERIC)
 }

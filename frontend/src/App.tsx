@@ -22,13 +22,14 @@ function Soon({ title }: { title: string }) {
 export default function App() {
   const [status, setStatus] = useState<Status>()
   const [notice, setNotice] = useState<string>()
+  const [down, setDown] = useState('')
 
   const load = useCallback(async () => {
     try {
       setStatus(await api<Status>('/api/auth/status'))
+      setDown('')
     } catch (failure) {
-      setNotice((failure as Error).message)
-      setStatus({ setupNeeded: false, userName: null })
+      setDown((failure as Error).message)
     }
   }, [])
 
@@ -38,6 +39,10 @@ export default function App() {
     const expired = () => {
       setNotice('Sua sessão terminou. Entre de novo.')
       setStatus({ setupNeeded: false, userName: null })
+      // Depois de restaurar ou redefinir a senha, pode não haver conta: relê o que mostrar.
+      api<Status>('/api/auth/status')
+        .then(s => setStatus({ setupNeeded: s.setupNeeded, userName: null }))
+        .catch(() => {})
     }
     window.addEventListener('session-expired', expired)
     return () => window.removeEventListener('session-expired', expired)
@@ -49,11 +54,23 @@ export default function App() {
   }
 
   async function leave() {
-    await api('/api/auth/logout', { method: 'POST' })
+    try {
+      await api('/api/auth/logout', { method: 'POST' })
+    } catch (failure) {
+      return setDown((failure as Error).message)
+    }
     setNotice(undefined)
     load()
   }
 
+  if (down) return (
+    <div className="auth">
+      <div>
+        <p className="bad" role="alert">{down}</p>
+        <button type="button" className="btn solid" onClick={load}>Tentar de novo</button>
+      </div>
+    </div>
+  )
   if (!status) return <p className="auth">Abrindo a biblioteca...</p>
   if (!status.userName) return <Login setup={status.setupNeeded} notice={notice} onEnter={entered} />
 

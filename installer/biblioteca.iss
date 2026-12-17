@@ -42,3 +42,13 @@ Filename: "{app}\Biblioteca.Api.exe"; WorkingDir: "{app}"; Description: "Abrir a
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/f /im Biblioteca.Api.exe"; Flags: runhidden; RunOnceId: "FecharBiblioteca"
+
+[Code]
+// O programa não tem janela: fecha antes de trocar os arquivos numa atualização.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/f /im Biblioteca.Api.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;

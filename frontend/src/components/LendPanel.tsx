@@ -18,8 +18,8 @@ export function LendPanel({ open, bookId, onClose }: { open: boolean; bookId?: n
 }
 
 function LendForm({ bookId, onDone }: { bookId?: number; onDone: () => void }) {
-  const { data: books } = useLoad<Book[]>('/api/books?filter=available')
-  const { data: readers } = useLoad<Reader[]>('/api/readers')
+  const { data: books, error: booksError } = useLoad<Book[]>('/api/books?filter=available')
+  const { data: readers, error: readersError } = useLoad<Reader[]>('/api/readers')
   // undefined = ainda não mexeu (vale o livro que veio da lista); null = tocou em "Trocar".
   const [picked, setPicked] = useState<Book | null>()
   const [reader, setReader] = useState<Reader>()
@@ -42,7 +42,7 @@ function LendForm({ bookId, onDone }: { bookId?: number; onDone: () => void }) {
 
   return (
     <form onSubmit={lend}>
-      {error && <p className="bad" role="alert">{error}</p>}
+      {(error || booksError || readersError) && <p className="bad" role="alert">{error || booksError || readersError}</p>}
 
       <Picker id="lend-book" label="Qual livro?" items={books} chosen={book}
         getLabel={b => b.title} getDetail={b => `${b.author}, ${b.available} na estante`}

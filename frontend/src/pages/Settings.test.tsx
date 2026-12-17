@@ -9,7 +9,7 @@ afterEach(() => vi.unstubAllGlobals())
 it('só restaura depois de confirmar, citando a data', async () => {
   const fetch = fakeServer({ '/api/backup': backup })
   render(<Settings admin onLeave={() => {}} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Restaurar a cópia de 07/12/2026' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Restaurar: Cópia de 07/12/2026' }))
   expect(screen.getByText(/Voltar os dados para 07\/12\/2026\?/)).toBeTruthy()
   expect(fetch.mock.calls.every(([, i]) => i.method === 'GET')).toBe(true)
   await userEvent.click(screen.getByRole('button', { name: 'Sim, restaurar' }))

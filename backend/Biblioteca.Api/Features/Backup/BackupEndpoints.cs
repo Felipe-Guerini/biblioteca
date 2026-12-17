@@ -1,5 +1,6 @@
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
+using Biblioteca.Api.Features.Audit;
 using Biblioteca.Api.Features.Auth;
 using Biblioteca.Api.Features.Loans;
 
@@ -28,9 +29,13 @@ public static class BackupEndpoints
         }).RequireAuthorization(Accounts.AdminOnly);
 
         // Segura a mesma trava dos empréstimos: nada é gravado enquanto os dados são trocados.
-        backup.MapPost("/restore", (RestoreInput body, BackupService service, LoanService loans, AppDbContext db) =>
-            loans.Locked(() => Task.FromResult(
-                service.Restore(body.FileName, db) is { } problem ? ApiError.BadRequest(problem) : Results.Ok())))
+        backup.MapPost("/restore", (RestoreInput body, BackupService service, LoanService loans, AppDbContext db,
+            IAuditService audit) => loans.Locked(async () =>
+            {
+                if (service.Restore(body.FileName, db) is { } problem) return ApiError.BadRequest(problem);
+                await audit.Record("restore", body.FileName!);
+                return Results.Ok();
+            }))
             .RequireAuthorization(Accounts.AdminOnly);
     }
 

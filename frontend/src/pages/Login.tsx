@@ -34,9 +34,11 @@ export function Login({ setup, notice, onEnter }: {
     try {
       const route = setup ? 'setup' : registering ? 'register' : 'login'
       await api(`/api/auth/${route}`, { method: 'POST', body: { userName, password } })
-      if (!registering) return onEnter()
-      change(false)
-      setDone('Cadastro feito. Agora o administrador precisa aprovar.')
+      if (!registering) onEnter()
+      else {
+        change(false)
+        setDone('Cadastro feito. Agora o administrador precisa aprovar.')
+      }
       setSending(false)
     } catch (failure) {
       setError((failure as Error).message)

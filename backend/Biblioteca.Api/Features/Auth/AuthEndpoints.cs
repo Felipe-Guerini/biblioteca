@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using Biblioteca.Api.Common;
 using Biblioteca.Api.Data;
 using Microsoft.AspNetCore.Identity;
@@ -15,6 +16,11 @@ public static class AuthEndpoints
     public const int MinPasswordLength = 6;
     private const int MaxLength = 100;
     private const string ShortPassword = "A senha precisa ter pelo menos 6 caracteres.";
+    private const string BadName = "No nome, use só letras, números, espaço, ponto ou hífen.";
+
+    // Sem letras invisíveis ou de outro alfabeto: um nome não pode se passar por outro.
+    private static bool LooksClear(string name) =>
+        Regex.IsMatch(name, "^[A-Za-zÀ-ÖØ-öø-ÿ0-9 ._-]+$");
 
     // Impede que dois pedidos ao mesmo tempo criem dois administradores.
     private static readonly SemaphoreSlim SetupLock = new(1, 1);
@@ -61,6 +67,8 @@ public static class AuthEndpoints
         var name = body.UserName?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > MaxLength)
             return ApiError.BadRequest("Informe o nome de usuário.");
+        name = name.Normalize();
+        if (!LooksClear(name)) return ApiError.BadRequest(BadName);
         if (body.Password is not { Length: >= MinPasswordLength and <= MaxLength })
             return ApiError.BadRequest(ShortPassword);
 
@@ -89,6 +97,8 @@ public static class AuthEndpoints
         var name = body.UserName?.Trim();
         if (string.IsNullOrEmpty(name) || name.Length > MaxLength)
             return ApiError.BadRequest("Informe o nome de usuário.");
+        name = name.Normalize();
+        if (!LooksClear(name)) return ApiError.BadRequest(BadName);
         if (body.Password is not { Length: >= MinPasswordLength and <= MaxLength })
             return ApiError.BadRequest(ShortPassword);
 
@@ -145,8 +155,11 @@ public static class AuthEndpoints
                 statusCode: StatusCodes.Status401Unauthorized);
     }
 
-    private static async Task<IResult> Logout(SignInManager<IdentityUser> signIn)
+    private static async Task<IResult> Logout(
+        ClaimsPrincipal principal, UserManager<IdentityUser> users, SignInManager<IdentityUser> signIn)
     {
+        // Também vale para uma cópia do cookie guardada por alguém.
+        if (await users.GetUserAsync(principal) is { } user) await users.UpdateSecurityStampAsync(user);
         await signIn.SignOutAsync();
         return Results.Ok();
     }

@@ -10,7 +10,12 @@ export function useLoad<T>(path: string) {
   useEffect(() => {
     const changed = () => setVersion(v => v + 1)
     window.addEventListener('data-changed', changed)
-    return () => window.removeEventListener('data-changed', changed)
+    // O computador fica ligado: ao voltar, os atrasados e os cadastros podem ter mudado.
+    window.addEventListener('focus', changed)
+    return () => {
+      window.removeEventListener('data-changed', changed)
+      window.removeEventListener('focus', changed)
+    }
   }, [])
 
   useEffect(() => {

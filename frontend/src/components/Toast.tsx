@@ -8,7 +8,7 @@ export const useToast = () => useContext(Context)
 
 /** Aviso no rodapé, com "Desfazer" quando fizer sentido. Some em 8 segundos. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState<{ message: string; undo?: Undo }>()
+  const [toast, setToast] = useState<{ message: string; undo?: Undo; failed?: boolean }>()
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   const show = useCallback<Show>((message, undo) => {
@@ -23,16 +23,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       await undo()
       show('Desfeito')
     } catch (error) {
-      show((error as Error).message)
+      clearTimeout(timer.current)
+      setToast({ message: (error as Error).message, failed: true })
     }
   }
 
   return (
     <Context.Provider value={show}>
       {children}
-      <div id="toast" role="status">
+      <div id="toast" role="status" className={toast?.failed ? 'failed' : undefined}>
         {toast?.message}
         {toast?.undo && <button type="button" onClick={() => undoNow(toast.undo!)}>Desfazer</button>}
+        {toast?.failed && <button type="button" onClick={() => setToast(undefined)}>Fechar</button>}
       </div>
     </Context.Provider>
   )

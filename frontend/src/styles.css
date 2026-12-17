@@ -39,6 +39,7 @@ dialog header .btn{margin-top:0;min-width:0}
 
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--green);color:#fff;padding:14px 24px;border-radius:10px;font-weight:700;max-width:90vw}
 #toast:empty{display:none}
+#toast.failed{background:var(--stamp)}
 #toast button{margin-left:16px;padding:6px 14px;border:2px solid #fff;border-radius:8px;background:none;color:#fff;font-weight:700}
 
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}

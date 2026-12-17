@@ -6,7 +6,15 @@ import { useToast } from '../components/Toast'
 import { useSend } from '../components/useSend'
 import { shortDate } from '../format'
 
-/** "biblioteca-2026-12-07.db" vira "07/12/2026". */
+/** "biblioteca-2026-12-07.db" vira "Cópia de 07/12/2026"; as extras dizem quando e por quê. */
+function copyName(file: string) {
+  const extra = /^antes-de-(\w+)-(\d{4})-(\d\d)-(\d\d)-(\d\d)(\d\d)/.exec(file)
+  if (!extra) return `Cópia de ${dayOf(file)}`
+  const [, what, year, month, day, hour, minute] = extra
+  const why = what === 'redefinir' ? 'redefinir a senha' : what
+  return `Antes de ${why}, ${day}/${month}/${year} às ${hour}:${minute}`
+}
+
 const dayOf = (file: string) => `${shortDate(file.slice(11, 21))}/${file.slice(11, 15)}`
 
 const actions: Record<string, string> = {
@@ -18,6 +26,7 @@ const actions: Record<string, string> = {
   'archive-reader': 'Arquivou o leitor',
   'approve-user': 'Aprovou o cadastro',
   'remove-user': 'Removeu a conta',
+  restore: 'Restaurou a cópia',
 }
 
 /** Cópia de segurança, usuários, senha, histórico de ações e saída. */
@@ -72,9 +81,9 @@ function BackupSection({ admin }: { admin: boolean }) {
       {data?.files.length === 0 && <p className="empty">Nenhuma cópia nesta pasta.</p>}
       {data?.files.map(file => (
         <div className="row" key={file}>
-          <b>Cópia de {dayOf(file)}</b>
+          <b>{copyName(file)}</b>
           {confirming === file
-            ? <span>Voltar os dados para {dayOf(file)}? O que foi feito depois sai do sistema.</span>
+            ? <span>{file.startsWith('antes') ? 'Voltar os dados para esse momento?' : `Voltar os dados para ${dayOf(file)}?`} O que foi feito depois sai do sistema. Contas e senhas continuam as de hoje.</span>
             : <span />}
           {confirming === file
             ? <div className="buttons">
@@ -86,7 +95,7 @@ function BackupSection({ admin }: { admin: boolean }) {
               </button>
               <button type="button" className="btn" onClick={() => setConfirming(undefined)}>Não, voltar</button>
             </div>
-            : admin && <button type="button" className="btn" aria-label={`Restaurar a cópia de ${dayOf(file)}`} onClick={() => setConfirming(file)}>
+            : admin && <button type="button" className="btn" aria-label={`Restaurar: ${copyName(file)}`} onClick={() => setConfirming(file)}>
               Restaurar
             </button>}
         </div>
@@ -143,34 +152,41 @@ function UsersSection() {
 function PasswordSection() {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
+  const [repeat, setRepeat] = useState('')
+  const [mismatch, setMismatch] = useState('')
   const { sending, error, send } = useSend()
   const toast = useToast()
 
   function change(event: FormEvent) {
     event.preventDefault()
+    if (next !== repeat) return setMismatch('As duas senhas novas estão diferentes. Digite de novo.')
+    setMismatch('')
     send(
       () => api('/api/auth/password', { method: 'POST', body: { current, next } }),
-      () => { setCurrent(''); setNext(''); toast('Senha trocada') })
+      () => { setCurrent(''); setNext(''); setRepeat(''); toast('Senha trocada') })
   }
 
   return <>
     <h2>Trocar a senha</h2>
     <form onSubmit={change}>
-      {error && <p className="bad" role="alert">{error}</p>}
+      {(mismatch || error) && <p className="bad" role="alert">{mismatch || error}</p>}
       <label htmlFor="current">Senha atual</label>
       <input id="current" type="password" required autoComplete="current-password" value={current} onChange={e => setCurrent(e.target.value)} />
       <label htmlFor="next">Senha nova (pelo menos 6 letras ou números)</label>
       <input id="next" type="password" required minLength={6} autoComplete="new-password" value={next} onChange={e => setNext(e.target.value)} />
+      <label htmlFor="repeat-next">Repita a senha nova</label>
+      <input id="repeat-next" type="password" required autoComplete="new-password" value={repeat} onChange={e => setRepeat(e.target.value)} />
       <button className="btn" disabled={sending}>Trocar a senha</button>
     </form>
   </>
 }
 
 function AuditSection() {
-  const { data } = useLoad<AuditEntry[]>('/api/audit?limit=100')
+  const { data, error } = useLoad<AuditEntry[]>('/api/audit?limit=100')
 
   return <>
     <h2>Histórico de ações</h2>
+    {error && <p className="bad" role="alert">{error}</p>}
     <div className="sheet">
       {data?.length === 0 && <p className="empty">Nada registrado ainda.</p>}
       {data?.map(entry => (

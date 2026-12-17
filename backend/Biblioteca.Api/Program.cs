@@ -56,7 +56,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
-    options.ExpireTimeSpan = TimeSpan.FromHours(12);
+    // Uma hora parado encerra: o computador é compartilhado.
+    options.ExpireTimeSpan = TimeSpan.FromHours(1);
     options.SlidingExpiration = true;
 });
 
@@ -84,9 +85,11 @@ void OpenBrowser()
 AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(paths, (Exception)e.ExceptionObject);
 
 // Vem antes de conferir se já está aberto: assim o atalho funciona com o sistema rodando.
-if (mode == LaunchMode.ResetPassword && File.Exists(paths.DatabaseFile))
+if (mode == LaunchMode.ResetPassword && File.Exists(paths.DatabaseFile) &&
+    (!installed || Launcher.Confirm("Isto apaga todas as contas de usuário. Livros, leitores e empréstimos ficam.\n\nQuer continuar?")))
 {
     using var scope = app.Services.CreateScope();
+    app.Services.GetRequiredService<BackupService>().CopyBefore("redefinir");
     await Launcher.ResetPassword(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 }
 
@@ -98,53 +101,68 @@ if (installed && onlyInstance is null)
     return;
 }
 
-// Ao iniciar: cria a pasta e o banco, ou atualiza a estrutura dele.
-using (var scope = app.Services.CreateScope())
+try
 {
-    Directory.CreateDirectory(scope.ServiceProvider.GetRequiredService<AppPaths>().DataDir);
-    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
-    var backup = app.Services.GetRequiredService<BackupService>();
+    // Ao iniciar: cria a pasta e o banco, ou atualiza a estrutura dele.
+    using (var scope = app.Services.CreateScope())
+    {
+        Directory.CreateDirectory(scope.ServiceProvider.GetRequiredService<AppPaths>().DataDir);
+        var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+        var backup = app.Services.GetRequiredService<BackupService>();
 
-    // Antes de mudar a estrutura de um banco que já existe, guarda uma cópia dele.
-    if (File.Exists(scope.ServiceProvider.GetRequiredService<AppPaths>().DatabaseFile) && database.GetPendingMigrations().Any())
-        backup.CopyBefore("atualizar");
+        backup.ClearMigrationLock();
+        // Antes de mudar a estrutura de um banco que já existe, guarda uma cópia dele. Sem cópia, não muda.
+        if (File.Exists(scope.ServiceProvider.GetRequiredService<AppPaths>().DatabaseFile) && database.GetPendingMigrations().Any() &&
+            !backup.CopyBefore("atualizar"))
+            throw new IOException("Sem cópia de segurança, o banco não foi atualizado.");
 
-    database.Migrate();
-    // Cópia do dia. Se falhar, vira aviso na tela; o sistema abre do mesmo jeito.
-    backup.Copy(overwrite: false);
+        database.Migrate();
+        // Cópia do dia. Se falhar, vira aviso na tela; o sistema abre do mesmo jeito.
+        backup.Copy(overwrite: false);
 
-    if (mode == LaunchMode.Demo)
-        await DemoSeed.Run(scope.ServiceProvider.GetRequiredService<AppDbContext>(),
-            scope.ServiceProvider.GetRequiredService<LoanService>().Today);
+        if (mode == LaunchMode.Demo)
+            await DemoSeed.Run(scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+                scope.ServiceProvider.GetRequiredService<LoanService>().Today);
+    }
+
+    // Proteções, valendo para tudo que vem depois.
+    app.UseSecurityHeaders();
+    app.UseFriendlyErrors();
+    app.UseOriginCheck();
+    // O login vem depois, para as respostas 401 também saírem com as proteções.
+    app.UseAuthentication();
+    app.UseAuthorization();
+
+    // Telas (React já compilado) e rotas da API.
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+
+    // Tudo em /api exige login, menos o que estiver marcado com AllowAnonymous.
+    // DisableCookieRedirect: sem login a resposta é 401, e não um redirecionamento.
+    var api = app.MapGroup("/api").RequireAuthorization().DisableCookieRedirect();
+    api.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+    api.MapAuth();
+    api.MapAccounts();
+    api.MapBooks();
+    api.MapReaders();
+    api.MapLoans();
+    api.MapSummary();
+    api.MapAudit();
+    api.MapBackup();
+    api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
+    app.MapFallbackToFile("index.html");
+
+    // Ao fechar, a cópia do dia fica com o que foi feito hoje.
+    app.Lifetime.ApplicationStopping.Register(() => app.Services.GetRequiredService<BackupService>().Copy(overwrite: true));
+
+    if (installed) app.Lifetime.ApplicationStarted.Register(OpenBrowser);
+
+    app.Run();
 }
-
-// Proteções, valendo para tudo que vem depois.
-app.UseSecurityHeaders();
-app.UseFriendlyErrors();
-app.UseOriginCheck();
-// O login vem depois, para as respostas 401 também saírem com as proteções.
-app.UseAuthentication();
-app.UseAuthorization();
-
-// Telas (React já compilado) e rotas da API.
-app.UseDefaultFiles();
-app.UseStaticFiles();
-
-// Tudo em /api exige login, menos o que estiver marcado com AllowAnonymous.
-// DisableCookieRedirect: sem login a resposta é 401, e não um redirecionamento.
-var api = app.MapGroup("/api").RequireAuthorization().DisableCookieRedirect();
-api.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
-api.MapAuth();
-api.MapAccounts();
-api.MapBooks();
-api.MapReaders();
-api.MapLoans();
-api.MapSummary();
-api.MapAudit();
-api.MapBackup();
-api.Map("/{**rest}", () => ApiError.NotFound("Endereço não encontrado."));
-app.MapFallbackToFile("index.html");
-
-if (installed) app.Lifetime.ApplicationStarted.Register(OpenBrowser);
-
-app.Run();
+// Instalado não há janela: sem este aviso, clicar no atalho não faria nada.
+catch (Exception e) when (installed && e is not HostAbortedException)
+{
+    ErrorLog.Write(paths, e);
+    Launcher.Warn("A Biblioteca não conseguiu abrir.\n\nReinicie o computador. Se continuar, chame quem cuida dele e mostre a pasta:\n" +
+        paths.DataDir);
+}
